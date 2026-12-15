@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform } from 'motion/react';
 import { ChevronLeft, Clock, RefreshCw, ShoppingCart, Check, CalendarDays, ChefHat, Flame } from 'lucide-react';
 import { Meal } from '../data/recipes';
 import { RecipeImage } from '../components/RecipeImage';
+import { escapeRegExp } from '../utils/normalizeMeal';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '../styles/designTokens';
 
 interface MealDetailsViewProps {
@@ -219,7 +220,7 @@ export function MealDetailsView({
               
               substitutions.forEach(sub => {
                 if (acceptedSubstitutions.includes(sub.original)) {
-                  const regex = new RegExp(`(\\b${sub.original}\\b)`, 'gi');
+                  const regex = new RegExp(`(\\b${escapeRegExp(sub.original)}\\b)`, 'gi');
                   let newElements: (string | React.ReactNode)[] = [];
                   elements.forEach(el => {
                     if (typeof el === 'string') {

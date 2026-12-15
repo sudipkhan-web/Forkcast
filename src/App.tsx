@@ -1,4 +1,5 @@
 import { Toaster } from 'react-hot-toast';
+import { normalizeMeal } from './utils/normalizeMeal';
 import { useToast } from './components/Toast';
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform, useAnimation } from 'motion/react';
@@ -327,7 +328,7 @@ function MainApp() {
         }
       }
     }
-    setSelectedMeal(meal);
+    setSelectedMeal(meal ? normalizeMeal(meal) : null);
   };
   const [acceptedSubstitutions, setAcceptedSubstitutions] = useState<string[]>([]);
   
