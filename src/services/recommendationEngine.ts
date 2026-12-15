@@ -13,9 +13,10 @@ export const getSmartSubstitutions = (missingIngredients: string[], inventory: I
   const usedInventoryIds = new Set<string>();
 
   // Mark inventory items already used in the recipe so we don't suggest them as substitutes
-  const recipeLower = recipeIngredients.map(i => i.toLowerCase());
+  const recipeLower = recipeIngredients.map(i => String(i ?? '').toLowerCase()).filter(Boolean);
   inventory.forEach(item => {
-    if (recipeLower.some(r => r.includes(item.name.toLowerCase()) || item.name.toLowerCase().includes(r))) {
+    const itemLower = String(item?.name ?? '').toLowerCase();
+    if (itemLower && recipeLower.some(r => r.includes(itemLower) || itemLower.includes(r))) {
       usedInventoryIds.add(item.id);
     }
   });
@@ -335,9 +336,11 @@ export const getExpiringIngredients = (inventory: InventoryItem[]) => {
 };
 
 export const hasIngredient = (ingredientName: string, inventory: InventoryItem[]) => {
-  const searchLower = ingredientName.toLowerCase();
+  const searchLower = String(ingredientName ?? '').toLowerCase();
+  if (!searchLower) return false;
   return inventory.some(item => {
-    const itemLower = item.name.toLowerCase();
+    const itemLower = String(item?.name ?? '').toLowerCase();
+    if (!itemLower) return false;
     // Check for exact match or if one contains the other (e.g., "chicken breast" contains "chicken")
     return (itemLower.includes(searchLower) || searchLower.includes(itemLower)) && item.quantity > 0;
   });

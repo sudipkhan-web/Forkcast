@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { GoogleGenAI, LiveServerMessage, Modality, FunctionDeclaration, Type } from '@google/genai/web';
+import { GoogleGenAI, LiveServerMessage, Modality, FunctionDeclaration, Type, Behavior } from '@google/genai/web';
 import { apiFetch } from '../utils/apiFetch';
 
 export interface LiveTool {
@@ -44,8 +44,9 @@ export function useLiveAssistant(tools: LiveTool[], systemInstruction: string) {
         const body = await tokenRes.json().catch(() => ({}));
         throw new Error(`Voice token failed (${tokenRes.status})${body?.detail ? `: ${body.detail}` : body?.error ? `: ${body.error}` : ''}`);
       }
-      const { token } = await tokenRes.json();
-      const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: 'v1alpha' } });
+      const { token, apiVersion } = await tokenRes.json();
+      // The server says which API version minted the token (v1alpha, or v1beta as a fallback).
+      const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: apiVersion || 'v1alpha' } });
       
       const stream = await navigator.mediaDevices.getUserMedia({ 
         audio: { channelCount: 1, sampleRate: 16000 } 
@@ -62,10 +63,13 @@ export function useLiveAssistant(tools: LiveTool[], systemInstruction: string) {
       const processor = inCtx.createScriptProcessor(4096, 1, 1);
       processorRef.current = processor;
       
-      const toolDeclarations = toolsRef.current.map(t => t.declaration);
+      // gemini-3.8-live makes tool calls non-blocking by default. Our tools read and change user data
+      // (profile, pantry, shopping list) that the reply depends on, so keep the old wait-for-result behaviour.
+      const toolDeclarations = toolsRef.current.map(t => ({ behavior: Behavior.BLOCKING, ...t.declaration }));
       
       const sessionPromise = ai.live.connect({
-        model: "gemini-3.1-flash-live-preview",
+        // gemini-3.1-flash-live-preview was shut down on 17 Nov 2026; this is Google's listed replacement.
+        model: "gemini-3.8-live",
         config: {
           responseModalities: [Modality.AUDIO],
           speechConfig: {

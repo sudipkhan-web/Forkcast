@@ -39,36 +39,73 @@ function getGeminiClient(): GoogleGenAI {
   return aiClient;
 }
 
+export type LiveApiVersion = 'v1alpha' | 'v1beta';
+
+/** Describes the key's format without revealing it ("AQ." keys are the new Gemini auth keys). */
+function describeKey(key: string): string {
+  const prefix = key.startsWith('AQ.') ? 'AQ.' : key.startsWith('AIza') ? 'AIza' : 'other';
+  return `key format ${prefix}, ${key.length} chars`;
+}
+
+function shortError(err: unknown): string {
+  const msg = String((err as any)?.message || err).replace(/\s+/g, ' ');
+  const code = msg.match(/"code":\s*(\d+)/)?.[1];
+  const reason = msg.match(/"reason":\s*"([A-Z_]+)"/)?.[1];
+  const text = msg.match(/"message":\s*"([^"]+)"/)?.[1];
+  if (code || reason) return [code, reason, text].filter(Boolean).join(' ').slice(0, 160);
+  return msg.slice(0, 160);
+}
+
 /**
  * Creates a single-use ephemeral token for a Gemini Live (voice) session,
  * so the browser never sees the real API key.
  * The session must start within 1 minute and ends after 12 minutes at most (the app disconnects at 10).
+ *
+ * The SDK documents token creation on v1alpha, while Google's ephemeral-token guide now says v1beta,
+ * and some new-format ("AQ.") keys are rejected on one path. Try v1alpha first, then v1beta, and tell
+ * the browser which version the token belongs to.
+ * If both fail, the error says whether the same key still works for ordinary text calls,
+ * so we can tell a dead key from a voice-token-only problem.
  */
-export async function serverCreateLiveToken(): Promise<string> {
-  const key = process.env.GEMINI_API_KEY;
+export async function serverCreateLiveToken(): Promise<{ token: string; apiVersion: LiveApiVersion }> {
+  const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) {
     throw new Error("GEMINI_API_KEY environment variable is required.");
   }
-  const tokenClient = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: 'v1alpha' } });
-  const now = Date.now();
-  let token;
+  const failures: string[] = [];
+  for (const apiVersion of ['v1alpha', 'v1beta'] as LiveApiVersion[]) {
+    const now = Date.now();
+    try {
+      const tokenClient = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion } });
+      const token = await tokenClient.authTokens.create({
+        config: {
+          uses: 1,
+          expireTime: new Date(now + 12 * 60 * 1000).toISOString(),
+          newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+          httpOptions: { apiVersion },
+        },
+      });
+      if (token.name) return { token: token.name, apiVersion };
+      failures.push(`${apiVersion}: no token returned`);
+    } catch (err) {
+      notifyIfGeminiBillingError(err);
+      failures.push(`${apiVersion}: ${shortError(err)}`);
+    }
+  }
+
+  // Both token attempts failed: check whether the key works at all (one tiny text call, only on failure).
+  let textCheck: string;
   try {
-    token = await tokenClient.authTokens.create({
-      config: {
-        uses: 1,
-        expireTime: new Date(now + 12 * 60 * 1000).toISOString(),
-        newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
-        httpOptions: { apiVersion: 'v1alpha' },
-      },
+    await new GoogleGenAI({ apiKey: key }).models.generateContent({
+      model: 'gemini-3.5-flash-lite',
+      contents: 'Reply with OK.',
+      config: { maxOutputTokens: 5 },
     });
+    textCheck = 'text calls with this key WORK';
   } catch (err) {
-    notifyIfGeminiBillingError(err);
-    throw err;
+    textCheck = `text calls with this key FAIL too: ${shortError(err)}`;
   }
-  if (!token.name) {
-    throw new Error("Gemini did not return a live token.");
-  }
-  return token.name;
+  throw new Error(`Voice token failed (${describeKey(key)}). ${textCheck}. Attempts: ${failures.join(' | ')}`);
 }
 
 export function getCuratedFallbackRecipes(
