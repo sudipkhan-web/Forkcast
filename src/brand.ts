@@ -19,4 +19,6 @@ export const BRAND = {
   audience: 'Built for runners and triathletes.',
   /** Used by the installable-app (PWA) manifest. */
   description: 'Fuel your training. Know what to eat, when.',
+  /** Production domain URL */
+  url: 'https://kondivore.ai.studio',
 } as const;
