@@ -12,7 +12,10 @@ import {BRAND} from './src/brand';
  */
 function brandPlugin(): Plugin {
   const fill = (text: string) =>
-    text.replaceAll('__BRAND_NAME__', BRAND.name).replaceAll('__BRAND_DESCRIPTION__', BRAND.description);
+    text
+      .replaceAll('__BRAND_NAME__', BRAND.name)
+      .replaceAll('__BRAND_DESCRIPTION__', BRAND.description)
+      .replaceAll('__BRAND_URL__', BRAND.url);
   const publicFiles: Record<string, string> = {
     '/manifest.json': 'application/manifest+json',
     '/firebase-messaging-sw.js': 'application/javascript',

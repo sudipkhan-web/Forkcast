@@ -29,6 +29,8 @@ function getAuthErrorMessage(code: string): string {
       return 'Popup was blocked. Please allow popups for this site and try again.';
     case 'auth/network-request-failed':
       return 'Network error. Please check your connection and try again.';
+    case 'auth/unauthorized-domain':
+      return "This domain (kondivore.ai.studio) is not yet authorized in Firebase. Please add 'kondivore.ai.studio' to Authorized Domains in Firebase Console > Authentication > Settings > Authorized domains.";
     default:
       return "Sign in failed. Please try again.";
   }
