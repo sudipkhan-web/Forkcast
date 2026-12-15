@@ -1,4 +1,5 @@
 import { Meal } from "../data/recipes";
+import { normalizeMeal } from '../utils/normalizeMeal';
 import { db, auth } from '../firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { getOrGenerateRecipeImage } from "./imageGenerator";
@@ -132,7 +133,7 @@ export const generateRecipes = async (
       return [];
     }
 
-    const recipes: Meal[] = fetchedRecipes.map((r: any) => ({
+    const recipes: Meal[] = fetchedRecipes.map((r: any) => normalizeMeal({
       ...r,
       id: r.id || crypto.randomUUID(),
       timeMinutes: typeof r.timeMinutes === 'number' ? r.timeMinutes : parseInt(r.timeMinutes) || 30,

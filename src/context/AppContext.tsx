@@ -1,4 +1,5 @@
 import { useToast } from '../components/Toast';
+import { normalizeMeal } from '../utils/normalizeMeal';
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { auth, db } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -210,11 +211,11 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }, (e) => handleFirestoreError(e, OperationType.LIST, `users/${userId}/plannedMeals`, showToast));
 
     const unsubFavorites = onSnapshot(collection(db, `users/${userId}/favorites`), (snapshot) => {
-      setFavorites(snapshot.docs.map(d => d.data() as Meal));
+      setFavorites(snapshot.docs.map(d => normalizeMeal(d.data() as Meal)));
     }, (e) => handleFirestoreError(e, OperationType.LIST, `users/${userId}/favorites`, showToast));
 
     const unsubGlobalRecipes = onSnapshot(collection(db, `recipes`), (snapshot) => {
-      setGlobalRecipes(snapshot.docs.map(d => d.data() as Meal));
+      setGlobalRecipes(snapshot.docs.map(d => normalizeMeal(d.data() as Meal)));
     }, (e) => handleFirestoreError(e, OperationType.LIST, `recipes`, showToast));
 
     const unsubNotifications = onSnapshot(collection(db, `users/${userId}/notifications`), (snapshot) => {
