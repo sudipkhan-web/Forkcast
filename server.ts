@@ -71,14 +71,14 @@ async function startServer() {
   // The real GEMINI_API_KEY never leaves the server.
   app.post("/api/live/token", async (req, res) => {
     try {
-      const token = await serverCreateLiveToken();
+      const { token, apiVersion } = await serverCreateLiveToken();
       addRequestCostEur(VOICE_SESSION_ESTIMATE_EUR);
-      res.json({ token });
+      res.json({ token, apiVersion });
     } catch (error: any) {
       console.error("[SERVER] Error creating live token:", error);
       res.status(500).json({
         error: "Voice assistant is unavailable right now.",
-        detail: String(error?.message || error).slice(0, 300),
+        detail: String(error?.message || error).slice(0, 700),
       });
     }
   });

@@ -44,8 +44,9 @@ export function useLiveAssistant(tools: LiveTool[], systemInstruction: string) {
         const body = await tokenRes.json().catch(() => ({}));
         throw new Error(`Voice token failed (${tokenRes.status})${body?.detail ? `: ${body.detail}` : body?.error ? `: ${body.error}` : ''}`);
       }
-      const { token } = await tokenRes.json();
-      const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: 'v1alpha' } });
+      const { token, apiVersion } = await tokenRes.json();
+      // The server says which API version minted the token (v1alpha, or v1beta as a fallback).
+      const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: apiVersion || 'v1alpha' } });
       
       const stream = await navigator.mediaDevices.getUserMedia({ 
         audio: { channelCount: 1, sampleRate: 16000 } 
