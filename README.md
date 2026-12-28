@@ -46,6 +46,14 @@ npm run lint             # tsc --noEmit
 
 Firebase configuration is in `firebase-applet-config.json` (a public web config; access is enforced by `firestore.rules`). Server-side email alerts use a Gmail app password supplied as the `App_Password` secret and are skipped if it is not set.
 
+## Deletion requests that arrive by email
+
+Users can delete everything themselves in Profile > Delete account. If someone emails instead:
+
+1. **Check it is them.** Only act on a request sent from the account's own email address, and finish within one month (GDPR Article 12). If they can still sign in, reply with the in-app route: it is the quickest and most complete.
+2. **If they can't sign in,** open the Firebase console, find their User UID under Authentication, and in Firestore delete the document `users/{UID}` (this includes its subcollections), `aiUsage/{UID}`, `pilotTesters/{email}` and every `feedback` document with that `uid`. In `recipes` documents with that `uid`, set `uid` to `deleted-user` and `reason` to empty. Delete the Authentication account last.
+3. **Clear the inbox.** Search the feedback inbox for their email address and UID, delete those feedback emails, then reply that it is done.
+
 ## Status
 
 Pilot stage. Not yet charging; no automated test suite yet.

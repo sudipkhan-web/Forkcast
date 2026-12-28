@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { CARD, ICON_BUTTON, PRIMARY_BUTTON, PILL, STEPPER } from '../styles/designTokens';
 import { motion, AnimatePresence } from 'motion/react';
-import { Heart, Star, Share, User, Leaf, Ban, X, Target, Users, Plus, ChefHat, Clock, LogOut, Activity, Bell, Calendar, ShoppingCart, Archive, Mail, Sparkles, Check, ChevronDown, ChevronUp, Settings, Info , ChevronRight, Pill , Zap, ThumbsDown, MessageSquare } from 'lucide-react';
+import { Heart, Star, Share, User, Leaf, Ban, X, Target, Users, Plus, ChefHat, Clock, LogOut, Activity, Bell, Calendar, ShoppingCart, Archive, Mail, Sparkles, Check, ChevronDown, ChevronUp, Settings, Info , ChevronRight, Pill , Zap, ThumbsDown, MessageSquare, Trash2 } from 'lucide-react';
 import { PersonProfile, Group, UserProfile, AppNotification } from '../types';
 import { Meal, ALL_MEALS } from '../data/recipes';
 import { DIETARY_OPTIONS, CUISINE_OPTIONS, HEALTH_CONDITIONS, SKILL_OPTIONS, TIME_OPTIONS, COMMON_DISLIKED_INGREDIENTS, COMMON_INGREDIENTS, BIOLOGICAL_SEX_OPTIONS, RACE_TYPE_OPTIONS } from '../constants';
@@ -9,6 +9,7 @@ import { auth, db } from '../firebase';
 import { signOut } from 'firebase/auth';
 import { doc, setDoc, getDocs, collection, query, where, updateDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
+import { DeleteAccountModal } from '../components/DeleteAccountModal';
 import { NotificationBell } from '../components/NotificationBell';
 import { initNotifications } from '../services/notificationService';
 import { suggestFreeTextOptions } from '../services/mealPhotoAnalyzer';
@@ -166,6 +167,7 @@ export function ProfileView({
     return () => { if (healthDebounceRef.current) clearTimeout(healthDebounceRef.current); };
   }, [newHealthCondition]);
   const [isConfirmingSignOut, setIsConfirmingSignOut] = useState(false);
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
   const [isEnableModalOpen, setIsEnableModalOpen] = useState(false);
   const [isBiometricsOpen, setIsBiometricsOpen] = useState(false);
   const signOutTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -375,6 +377,13 @@ export function ProfileView({
               >
                 <LogOut className="w-4 h-4" />
                 {isConfirmingSignOut ? 'Tap again to confirm' : 'Sign out'}
+              </button>
+              <button
+                onClick={() => setIsDeleteAccountOpen(true)}
+                className="w-full py-2 text-sm font-medium text-red-500 hover:text-red-400 transition-colors flex items-center justify-center gap-2"
+              >
+                <Trash2 className="w-4 h-4" />
+                Delete account
               </button>
             </section>
 
@@ -1654,6 +1663,7 @@ export function ProfileView({
           </div>
         )}
       </div>
+      <DeleteAccountModal isOpen={isDeleteAccountOpen} onClose={() => setIsDeleteAccountOpen(false)} />
       {/* Notification Permission Help Modal */}
       <AnimatePresence>
         {isEnableModalOpen && (
