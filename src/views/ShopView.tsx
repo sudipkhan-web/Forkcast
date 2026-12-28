@@ -5,6 +5,7 @@ import { Star, CalendarDays, ClipboardList, Check, Minus, Plus, Clock, Trash2, P
 import { Meal } from '../data/recipes';
 import { useShoppingList } from '../hooks/useShoppingList';
 import { generateSmartStaples } from '../services/recipeGenerator';
+import { DietConstraints, isIngredientSafe } from '../utils/dietSafety';
 import { InventoryItem, PersonProfile, UserProfile } from '../types';
 import { NotificationBell } from '../components/NotificationBell';
 import { CARD, ICON_BUTTON, PRIMARY_BUTTON, PILL, STEPPER } from '../styles/designTokens';
@@ -21,6 +22,7 @@ interface ShopViewProps {
   profile: UserProfile;
   likedTags: Record<string, number>;
   customIngredientRules: Record<string, any>;
+  constraints: DietConstraints;
 }
 
 export function ShopView({ 
@@ -32,7 +34,8 @@ export function ShopView({
   inventory,
   profile,
   likedTags,
-  customIngredientRules
+  customIngredientRules,
+  constraints
 }: ShopViewProps) {
   const { showToast } = useToast();
   const [suggestions, setSuggestions] = useState<{text: string, isAi?: boolean}[]>([]);
@@ -98,7 +101,7 @@ export function ShopView({
         profile.favoriteCuisines || [],
         Object.keys(likedTags)
       );
-      setStapleSuggestions(staples.map(s => ({ name: s, selected: true })));
+      setStapleSuggestions(staples.filter(s => isIngredientSafe(s, constraints)).map(s => ({ name: s, selected: true })));
     } catch (error) {
       console.error("Failed to suggest staples:", error);
       showToast("Couldn't load staple suggestions — check your connection and try again.", 'error');

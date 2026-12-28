@@ -3,7 +3,7 @@ import { normalizeMeal } from '../utils/normalizeMeal';
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { auth, db } from '../firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, deleteDoc, QuerySnapshot } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../firebaseUtils';
 import { initNotifications } from '../services/notificationService';
 import { runNotificationTriggers } from '../services/notificationTriggers';
@@ -15,6 +15,8 @@ interface AppContextType {
   isAuthReady: boolean;
   /** True once the signed-in user's profile has actually arrived from Firestore. */
   isProfileLoaded: boolean;
+  /** True once household and groups have arrived. Until then nobody's diet is known, so no recipe may be shown. */
+  isHouseholdLoaded: boolean;
   profile: UserProfile;
   setProfile: React.Dispatch<React.SetStateAction<UserProfile>>;
   selectedGroupId: string;
@@ -64,6 +66,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [isAuthReady, setIsAuthReady] = useState(false);
   // Which user's profile has been received from Firestore (null = not yet).
   const [profileLoadedFor, setProfileLoadedFor] = useState<string | null>(null);
+  const [householdLoadedFor, setHouseholdLoadedFor] = useState<string | null>(null);
+  const [groupsLoadedFor, setGroupsLoadedFor] = useState<string | null>(null);
   
   const [queuedSuggestions, setQueuedSuggestions] = useState<any[] | null>(null);
   const [profile, setProfile] = useState<UserProfile>({
@@ -106,6 +110,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!userId) {
       // Reset state on logout
+      setHouseholdLoadedFor(null);
+      setGroupsLoadedFor(null);
       setQueuedSuggestions(null);
       setProfile({
         favoriteCuisines: [],
@@ -203,12 +209,17 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       setCustomIngredientRules(rulesMap);
     }, (e) => handleFirestoreError(e, OperationType.LIST, `users/${userId}/ingredientRules`, showToast));
 
-    const unsubHousehold = onSnapshot(collection(db, `users/${userId}/household`), (snapshot) => {
-      setHousehold(snapshot.docs.map(d => d.data() as PersonProfile));
+    // While offline, Firestore can report an empty household that is really "not known yet". Metadata changes
+    // are included so we notice when the server confirms it; they only count as "loaded", not as new data.
+    const isKnown = (snapshot: QuerySnapshot) => !(snapshot.empty && snapshot.metadata.fromCache);
+    const unsubHousehold = onSnapshot(collection(db, `users/${userId}/household`), { includeMetadataChanges: true }, (snapshot) => {
+      if (snapshot.docChanges().length > 0) setHousehold(snapshot.docs.map(d => d.data() as PersonProfile));
+      if (isKnown(snapshot)) setHouseholdLoadedFor(userId);
     }, (e) => handleFirestoreError(e, OperationType.LIST, `users/${userId}/household`, showToast));
 
-    const unsubGroups = onSnapshot(collection(db, `users/${userId}/groups`), (snapshot) => {
-      setGroups(snapshot.docs.map(d => d.data() as Group));
+    const unsubGroups = onSnapshot(collection(db, `users/${userId}/groups`), { includeMetadataChanges: true }, (snapshot) => {
+      if (snapshot.docChanges().length > 0) setGroups(snapshot.docs.map(d => d.data() as Group));
+      if (isKnown(snapshot)) setGroupsLoadedFor(userId);
     }, (e) => handleFirestoreError(e, OperationType.LIST, `users/${userId}/groups`, showToast));
 
     const unsubPlannedMeals = onSnapshot(collection(db, `users/${userId}/plannedMeals`), (snapshot) => {
@@ -220,7 +231,11 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }, (e) => handleFirestoreError(e, OperationType.LIST, `users/${userId}/favorites`, showToast));
 
     const unsubGlobalRecipes = onSnapshot(collection(db, `recipes`), (snapshot) => {
-      setGlobalRecipes(snapshot.docs.map(d => normalizeMeal(d.data() as Meal)));
+      setGlobalRecipes(snapshot.docs.map(d => {
+        // Shared recipes were made for someone else, so they never count as made for this user's condition.
+        const { generatedFor, ...shared } = d.data() as Meal;
+        return normalizeMeal(shared);
+      }));
     }, (e) => handleFirestoreError(e, OperationType.LIST, `recipes`, showToast));
 
     const unsubNotifications = onSnapshot(collection(db, `users/${userId}/notifications`), (snapshot) => {
@@ -328,6 +343,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       userId,
       isAuthReady,
       isProfileLoaded: !!userId && profileLoadedFor === userId,
+      isHouseholdLoaded: !!userId && householdLoadedFor === userId && groupsLoadedFor === userId,
       queuedSuggestions,
       setQueuedSuggestions,
       profile,

@@ -1,5 +1,6 @@
 import { Meal } from "../data/recipes";
 import { normalizeMeal } from '../utils/normalizeMeal';
+import { DietConstraints, filterSafeMeals, getUncheckableLimits } from '../utils/dietSafety';
 import { db, auth } from '../firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { getOrGenerateRecipeImage } from "./imageGenerator";
@@ -57,8 +58,10 @@ const finishRecipesInBackground = async (recipes: Meal[]): Promise<void> => {
     if (auth.currentUser) {
       for (const recipe of recipes) {
         try {
+          // generatedFor names diets and health conditions: keep it out of the collection all users can read.
+          const { generatedFor, ...shared } = recipe;
           await setDoc(doc(db, 'recipes', recipe.id), {
-            ...recipe,
+            ...shared,
             uid: auth.currentUser.uid
           });
         } catch (e) {
@@ -90,6 +93,8 @@ export const generateRecipes = async (
   remainingProteinGrams?: number,
   remainingFatGrams?: number
 ): Promise<Meal[]> => {
+  const constraints: DietConstraints = { dietary, dislikedIngredients, healthConditions };
+  const generatedFor = getUncheckableLimits(constraints);
   const favoriteMealNamesStr = favoriteMeals.map(m => m.name).join(", ");
 
   try {
@@ -133,13 +138,15 @@ export const generateRecipes = async (
       return [];
     }
 
-    const recipes: Meal[] = fetchedRecipes.map((r: any) => normalizeMeal({
+    const recipes: Meal[] = filterSafeMeals(fetchedRecipes.map((r: any) => normalizeMeal({
       ...r,
+      // Built-in recipes the server falls back to ("curated-...") were not made for anyone's condition.
+      ...(generatedFor.length > 0 && !String(r.id || '').startsWith('curated-') ? { generatedFor } : {}),
       id: r.id || crypto.randomUUID(),
       timeMinutes: typeof r.timeMinutes === 'number' ? r.timeMinutes : parseInt(r.timeMinutes) || 30,
       difficulty: typeof r.difficulty === 'string' ? r.difficulty : 'Intermediate',
       mealType: typeof r.mealType === 'string' && ['Breakfast', 'Lunch', 'Dinner', 'Snack'].includes(r.mealType) ? r.mealType : 'Dinner'
-    }));
+    })), constraints);
 
     // Return the recipes as soon as the text is ready. Images are generated and the shared copies saved
     // in the background (RecipeImage shows a placeholder until its image arrives; the in-flight request
@@ -150,7 +157,7 @@ export const generateRecipes = async (
   } catch (error) {
     // Suppressed recipe generation error (quota/network) as fallback is handled.
     // Fallback if API fails or quota is exceeded
-    return [
+    return filterSafeMeals([
       {
         id: crypto.randomUUID(),
         name: "Quick Quinoa Salad",
@@ -197,6 +204,6 @@ export const generateRecipes = async (
         mealType: "Breakfast",
         image: "https://image.pollinations.ai/prompt/Professional%20food%20photography%20of%20Avocado%20Toast%20with%20Egg?width=800&height=800&nologo=true"
       } as Meal
-    ];
+    ], constraints);
   }
 };
