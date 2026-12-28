@@ -22,6 +22,8 @@ export type Meal = {
   proteinGrams?: number;
   fatGrams?: number;
   fuelingNote?: string;
+  /** Diets and conditions this recipe was generated for that ingredients alone cannot prove (see dietSafety). Never saved to shared recipes. */
+  generatedFor?: string[];
   isVariation?: boolean;
   baseId?: string;
   dynamicReason?: string;

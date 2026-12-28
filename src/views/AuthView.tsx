@@ -4,7 +4,6 @@ import { CARD, PRIMARY_BUTTON } from '../styles/designTokens';
 import { auth, db } from '../firebase';
 import { signInWithPopup, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { ALL_MEALS } from '../data/recipes';
 import { BRAND } from '../brand';
 import { ConsentCheckboxes, CONSENT_TEXT, consentFields } from '../components/ConsentCheckboxes';
 
@@ -66,12 +65,8 @@ export function AuthView() {
           dislikedTags: {},
           hasCompletedOnboarding: false,
           ...consentFields(),
-          createdAt: new Date().toISOString(),
-          queuedSuggestions: [...ALL_MEALS].sort(() => Math.random() - 0.5).slice(0, 50).map(m => ({
-            ...m,
-            dynamicReason: m.reason || 'Perfect to get you started',
-            groupReason: 'Perfect for just you'
-          }))
+          createdAt: new Date().toISOString()
+          // No starter recipes: the app fills the queue once it knows the person's diet.
         }, { merge: true });
       } else {
         await signInWithEmailAndPassword(auth, authEmail, authPassword);
@@ -102,12 +97,7 @@ export function AuthView() {
           likedTags: {},
           dislikedTags: {},
           hasCompletedOnboarding: false,
-          createdAt: new Date().toISOString(),
-          queuedSuggestions: [...ALL_MEALS].sort(() => Math.random() - 0.5).slice(0, 50).map(m => ({
-            ...m,
-            dynamicReason: m.reason || 'Perfect to get you started',
-            groupReason: 'Perfect for just you'
-          }))
+          createdAt: new Date().toISOString()
         }, { merge: true });
       }
     } catch (err: any) {

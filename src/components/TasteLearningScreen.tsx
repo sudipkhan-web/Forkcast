@@ -97,6 +97,7 @@ interface TasteLearningScreenProps {
   suggestions: Meal[];
   setSuggestions: React.Dispatch<React.SetStateAction<(Meal & { dynamicReason: string, groupReason?: string })[]>>;
   onOpenFavorites?: () => void;
+  dietLimited: boolean;
 }
 
 export function TasteLearningScreen({ 
@@ -121,7 +122,8 @@ export function TasteLearningScreen({
   suggestions,
   setSuggestions,
   onFavoriteMeal,
-  onOpenFavorites
+  onOpenFavorites,
+  dietLimited
 }: TasteLearningScreenProps) {
   // We use the shared suggestions queue from App instead of local state.
   // This lets App.tsx handle the background polling and persistent storage.
@@ -237,7 +239,9 @@ export function TasteLearningScreen({
                 <RefreshCw className="w-12 h-12 text-[#FC5200] mb-4 animate-spin" />
                 <h3 className="text-xl font-display font-bold text-white mb-2">Recalibrating...</h3>
                 <p className="text-stone-400 text-sm mb-6">
-                  Learning your preferences and generating endless new recipes tailored just for you.
+                  {dietLimited
+                    ? 'Looking for more recipes that pass the check for your diet and excluded foods. If none appear within a minute, go back to the menu and tap the generate button.'
+                    : 'Learning your preferences and generating endless new recipes tailored just for you.'}
                 </p>
                 <button
                   onClick={onClose}

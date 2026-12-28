@@ -1,5 +1,6 @@
 import { Meal, ALL_MEALS } from '../data/recipes';
-import { InventoryItem, PersonProfile, UserProfile } from '../types';
+import { Group, InventoryItem, PersonProfile, UserProfile } from '../types';
+import { DietConstraints, filterSafeMeals, isIngredientSafe } from '../utils/dietSafety';
 
 export interface Substitution {
   original: string;
@@ -8,7 +9,7 @@ export interface Substitution {
   expiresSoon?: boolean;
 }
 
-export const getSmartSubstitutions = (missingIngredients: string[], inventory: InventoryItem[], recipeIngredients: string[]): Substitution[] => {
+export const getSmartSubstitutions = (missingIngredients: string[], inventory: InventoryItem[], recipeIngredients: string[], constraints: DietConstraints): Substitution[] => {
   const substitutions: Substitution[] = [];
   const usedInventoryIds = new Set<string>();
 
@@ -185,6 +186,7 @@ export const getSmartSubstitutions = (missingIngredients: string[], inventory: I
     for (const sub of potentialSubs) {
       const availableItem = inventory.find(item => 
         !usedInventoryIds.has(item.id) && 
+        isIngredientSafe(item.name, constraints) && // never offer butter to a vegan, or almonds to someone nut-free
         (item.name.toLowerCase().includes(sub) || sub.includes(item.name.toLowerCase()))
       );
 
@@ -200,6 +202,16 @@ export const getSmartSubstitutions = (missingIngredients: string[], inventory: I
   });
 
   return substitutions;
+};
+
+/**
+ * Who a meal is for. '' is "Just Me", the first person in the household. If a group is missing or has no
+ * members we cannot tell who is eating, so everyone's diets apply rather than nobody's.
+ */
+export const resolveMemberIds = (groupId: string, groups: Group[], household: PersonProfile[]): string[] => {
+  if (!groupId) return household[0] ? [household[0].id] : [];
+  const memberIds = (groups.find(g => g.id === groupId)?.memberIds || []).filter(id => household.some(m => m.id === id));
+  return memberIds.length > 0 ? memberIds : household.map(m => m.id);
 };
 
 export const getActiveConstraints = (memberIds: string[], household: PersonProfile[]) => {
@@ -349,57 +361,19 @@ export const hasIngredient = (ingredientName: string, inventory: InventoryItem[]
 /**
  * Generates virtual variations of base recipes to expand the searchable space.
  * This effectively multiplies the recipe universe without manual data entry.
+ * There are no automatic "Vegan ..." versions: swapping one ingredient left the others, and the steps, unchanged.
  */
 export const generateVirtualVariations = (baseMeals: Meal[]): Meal[] => {
   const variations: Meal[] = [];
   
-  const dietSwaps: Record<string, Record<string, string>> = {
-    'Vegan': { 'chicken': 'tofu', 'beef': 'mushrooms', 'pork': 'tempeh', 'milk': 'oat milk', 'butter': 'olive oil', 'eggs': 'flax egg', 'cheese': 'vegan cheese' },
-    'Vegetarian': { 'chicken': 'halloumi', 'beef': 'eggplant', 'pork': 'beans' },
-    'Gluten-Free': { 'pasta': 'rice noodles', 'bread': 'GF bread', 'flour': 'almond flour', 'soy sauce': 'tamari' },
-    'Keto': { 'rice': 'cauliflower rice', 'pasta': 'zucchini noodles', 'potato': 'broccoli', 'bread': 'lettuce wraps', 'honey': 'stevia' }
-  };
-
-  const cuisineSwaps: Record<string, { tags: string[], flavors: string[] }> = {
-    'Mexican': { tags: ['mexican', 'spicy'], flavors: ['cumin', 'lime', 'chili', 'cilantro'] },
-    'Asian': { tags: ['asian', 'umami'], flavors: ['soy sauce', 'ginger', 'sesame', 'garlic'] },
-    'Mediterranean': { tags: ['mediterranean', 'fresh'], flavors: ['olive oil', 'lemon', 'oregano', 'feta'] }
+  const cuisineSwaps: Record<string, { tags: string[] }> = {
+    'Mexican': { tags: ['mexican', 'spicy'] },
+    'Asian': { tags: ['asian', 'umami'] },
+    'Mediterranean': { tags: ['mediterranean', 'fresh'] }
   };
 
   baseMeals.forEach(meal => {
-    // 1. Dietary Variations
-    Object.entries(dietSwaps).forEach(([diet, swaps]) => {
-      // Only create if relevant (e.g., don't create a Vegan version of a Vegan dish)
-      const currentTags = meal.tags?.map(t => t.toLowerCase()) || [];
-      if (currentTags.includes(diet.toLowerCase())) return;
-
-      const hasSwappable = meal.ingredients?.some(ing => 
-        Object.keys(swaps).some(key => ing.name.toLowerCase().includes(key))
-      );
-
-      if (hasSwappable) {
-        const newIngredients = meal.ingredients?.map(ing => {
-          const swapKey = Object.keys(swaps).find(key => ing.name.toLowerCase().includes(key));
-          if (swapKey) {
-            return { ...ing, name: swaps[swapKey] };
-          }
-          return ing;
-        });
-
-        variations.push({
-          ...meal,
-          id: `${meal.id}-var-${diet.toLowerCase()}`,
-          name: `${diet} ${meal.name}`,
-          ingredients: newIngredients || meal.ingredients,
-          tags: [...(meal.tags || []), diet.toLowerCase()],
-          dynamicReason: `A ${diet.toLowerCase()} twist on ${meal.name}`,
-          isVariation: true,
-          baseId: meal.id
-        });
-      }
-    });
-
-    // 2. Time Variations (Express)
+    // 1. Time Variations (Express)
     if (meal.timeMinutes > 20) {
       variations.push({
         ...meal,
@@ -415,7 +389,7 @@ export const generateVirtualVariations = (baseMeals: Meal[]): Meal[] => {
       });
     }
 
-    // 3. Cuisine Swaps
+    // 2. Cuisine Swaps
     Object.entries(cuisineSwaps).forEach(([cuisine, config]) => {
       if (meal.cuisine?.toLowerCase() === cuisine.toLowerCase()) return;
       
@@ -425,7 +399,7 @@ export const generateVirtualVariations = (baseMeals: Meal[]): Meal[] => {
         name: `${cuisine}-Inspired ${meal.name}`,
         cuisine,
         tags: [...(meal.tags || []), ...config.tags],
-        dynamicReason: `Infused with ${config.flavors.join(', ')} for a ${cuisine} flavor`,
+        dynamicReason: `A ${cuisine} take on ${meal.name}`,
         isVariation: true,
         baseId: meal.id
       });
@@ -448,7 +422,9 @@ export const getTopMeals = (
   favorites: Meal[]
 ): Meal[] => {
   // Combine static meals with globally available meals
-  const baseMeals = [...ALL_MEALS, ...globalRecipes];
+  // Hard limit first: only recipes that pass the diet check get in, even if that leaves fewer than `count`.
+  const constraints = getActiveConstraints(memberIds, household);
+  const baseMeals = filterSafeMeals([...ALL_MEALS, ...globalRecipes], constraints);
   
   // Expand the recipe universe with virtual variations
   const variations = generateVirtualVariations(baseMeals);
@@ -456,7 +432,6 @@ export const getTopMeals = (
   
   let availableMeals = allAvailableMeals.filter(m => !excludeIds.includes(m.id));
   
-  const { dietary, dislikedIngredients, favoriteCuisines } = getActiveConstraints(memberIds, household);
   const activeMembers = household.filter(p => memberIds.includes(p.id));
   const maxCookingTime = activeMembers.length > 0 ? Math.max(...activeMembers.map(m => m.maxCookingTime || 60)) : 60;
   const skillLevel = activeMembers.some(m => m.skillLevel === 'Beginner') ? 'Beginner' : 
@@ -465,10 +440,6 @@ export const getTopMeals = (
   // Identity heavily disliked tags
   const heavilyDislikedTags = Object.keys(dislikedTags).map(t => t.toLowerCase());
 
-  const allDislikedIngredients = household
-    .filter(member => memberIds.includes(member.id))
-    .flatMap(m => m.dislikedIngredients || [])
-    .map(i => i.toLowerCase());
 
   // Apply Profile Hard Filters
   availableMeals = availableMeals.filter(m => {
@@ -480,15 +451,7 @@ export const getTopMeals = (
     const mTags = m.tags?.map(t => t.toLowerCase()) || [];
     const mIngredients = m.ingredients?.map(i => i.name.toLowerCase()) || [];
 
-    // 1. HARD Filter Dietary Defaults (e.g. no chicken/beef in vegetarian)
-    if (dietary.includes('Vegetarian')) {
-      if (!mTags.includes('vegetarian') && mIngredients.some(i => i.includes('chicken') || i.includes('beef') || i.includes('pork') || i.includes('fish') || i.includes('shrimp'))) return false;
-    }
-    if (dietary.includes('Vegan')) {
-      if (!mTags.includes('vegan') && mIngredients.some(i => i.includes('chicken') || i.includes('beef') || i.includes('pork') || i.includes('fish') || i.includes('milk') || i.includes('cheese') || i.includes('egg') || i.includes('butter'))) return false;
-    }
-
-    // 2. HARD Filter Disliked Tags
+    // HARD Filter Disliked Tags
     // If the meal has a tag, cuisine, or name that matches a disliked tag, filter it out completely
     if (heavilyDislikedTags.some(dt => 
       mTags.includes(dt) || 
@@ -499,69 +462,21 @@ export const getTopMeals = (
       return false;
     }
 
-    // 3. HARD Filter Disliked Ingredients
-    if (allDislikedIngredients.some(di => 
-      mIngredients.some(ing => ing.includes(di) || di.includes(ing)) ||
-      m.name.toLowerCase().includes(di)
-    )) {
-      return false;
-    }
-
     return true;
   });
 
   const scoredMeals = availableMeals.map(m => {
     let score = 0;
     
-    // Group satisfaction scoring
-    const selectedMembers = household.filter(member => memberIds.includes(member.id));
-    let membersSatisfied = 0;
-    
-    selectedMembers.forEach(member => {
-      let memberSatisfied = true;
-      let memberScore = 0;
-      
-      // Check dietary constraints for this member
-      const memberDietary = member.dietary || [];
-      if (memberDietary.includes('Vegetarian') && !m.tags?.includes('vegetarian')) memberSatisfied = false;
-      if (memberDietary.includes('Vegan') && !m.tags?.includes('vegan')) memberSatisfied = false;
-      if (memberDietary.includes('Gluten-Free') && !m.tags?.includes('gluten-free')) memberSatisfied = false;
-      if (memberDietary.includes('Keto') && !m.tags?.includes('keto')) memberSatisfied = false;
-      if (memberDietary.includes('Pescatarian') && !m.tags?.includes('pescatarian') && !m.tags?.includes('vegetarian') && !m.tags?.includes('vegan')) memberSatisfied = false;
-      if (memberDietary.includes('Dairy-Free') && !m.tags?.includes('dairy-free') && !m.tags?.includes('vegan')) memberSatisfied = false;
-      if (memberDietary.includes('Nut-Free') && !m.tags?.includes('nut-free')) memberSatisfied = false;
-      if (memberDietary.includes('Halal') && !m.tags?.includes('halal') && !m.tags?.includes('vegetarian') && !m.tags?.includes('vegan')) memberSatisfied = false;
-      if (memberDietary.includes('Kosher') && !m.tags?.includes('kosher') && !m.tags?.includes('vegetarian') && !m.tags?.includes('vegan')) memberSatisfied = false;
-      
-      // Check disliked ingredients for this member
-      const memberDisliked = member.dislikedIngredients || [];
-      const hasDisliked = m.ingredients?.some(ing => 
-        memberDisliked.some(disliked => ing.name.toLowerCase().includes(disliked.toLowerCase()))
-      );
-      if (hasDisliked) memberSatisfied = false;
-      
-      if (memberSatisfied) {
-        membersSatisfied++;
-        memberScore += 50; // Bonus for satisfying a member completely
-      } else {
-        memberScore -= 100; // Heavy penalty for violating a member's constraints
-      }
-      
-      // Preferences
-      if ((member.favoriteCuisines || []).includes(m.cuisine)) memberScore += 10;
-      
-      score += memberScore;
+    // Everyone's diet is already satisfied here, so only taste counts.
+    activeMembers.forEach(member => {
+      if ((member.favoriteCuisines || []).includes(m.cuisine)) score += 10;
     });
-    
-    // If it satisfies EVERYONE, give a massive bonus to prioritize it
-    if (membersSatisfied === selectedMembers.length && selectedMembers.length > 0) {
-      score += 200;
-    }
 
     // Prioritize expiring ingredients and available ingredients
     const expiringIngredients = getExpiringIngredients(inventory);
     const missingIngredients = m.ingredients?.filter(i => !hasIngredient(i.name, inventory)).map(i => i.name) || [];
-    const substitutions = getSmartSubstitutions(missingIngredients, inventory, m.ingredients?.map(i => i.name) || []);
+    const substitutions = getSmartSubstitutions(missingIngredients, inventory, m.ingredients?.map(i => i.name) || [], constraints);
     
     const usesExpiring = expiringIngredients.some(item => 
       m.ingredients?.some(i => i.name.toLowerCase() === item.name.toLowerCase()) ||
@@ -702,51 +617,30 @@ export const getExplorationMeals = (
   inventory: InventoryItem[],
   favorites: Meal[]
 ): Meal[] => {
-  const baseMeals = [...ALL_MEALS, ...globalRecipes];
+  // Hard limit first: only recipes that pass the diet check get in, even if that leaves fewer than `count`.
+  const constraints = getActiveConstraints(memberIds, household);
+  const baseMeals = filterSafeMeals([...ALL_MEALS, ...globalRecipes], constraints);
   const variations = generateVirtualVariations(baseMeals);
   const allAvailableMeals = [...baseMeals, ...variations];
   
   // NEVER suggest favorites in Discovery (Exploration), only use them for underlying tag matching learning
   let availableMeals = allAvailableMeals.filter(m => !excludeIds.includes(m.id) && !favorites.find(f => f.id === m.id));
-  const { dietary } = getActiveConstraints(memberIds, household);
   const activeMembers = household.filter(p => memberIds.includes(p.id));
   const maxCookingTime = activeMembers.length > 0 ? Math.max(...activeMembers.map(m => m.maxCookingTime || 60)) : 60;
   const skillLevel = activeMembers.some(m => m.skillLevel === 'Beginner') ? 'Beginner' : 
                      activeMembers.some(m => m.skillLevel === 'Intermediate') ? 'Intermediate' : 'Advanced';
   const heavilyDislikedTags = Object.keys(dislikedTags).map(t => t.toLowerCase());
-  const allDislikedIngredients = household
-    .filter(member => memberIds.includes(member.id))
-    .flatMap(m => m.dislikedIngredients || [])
-    .map(i => i.toLowerCase());
 
-  // Filter by strict dietary - exploration should still be safe
   availableMeals = availableMeals.filter(m => {
     const mTags = m.tags?.map(t => t.toLowerCase()) || [];
     const mIngredients = m.ingredients?.map(i => i.name.toLowerCase()) || [];
     
-    // 1. HARD Filter Dietary Defaults
-    if (dietary.includes('Vegetarian')) {
-      if (!mTags.includes('vegetarian') && mIngredients.some(i => i.includes('chicken') || i.includes('beef') || i.includes('pork') || i.includes('fish') || i.includes('shrimp'))) return false;
-    }
-    if (dietary.includes('Vegan')) {
-      if (!mTags.includes('vegan') && mIngredients.some(i => i.includes('chicken') || i.includes('beef') || i.includes('pork') || i.includes('fish') || i.includes('milk') || i.includes('cheese') || i.includes('egg') || i.includes('butter'))) return false;
-    }
-    if (dietary.includes('Gluten-Free') && !mTags.includes('gluten-free')) return false;
-
-    // 2. HARD Filter Disliked Tags
+    // HARD Filter Disliked Tags
     if (heavilyDislikedTags.some(dt => 
       mTags.includes(dt) || 
       m.cuisine?.toLowerCase() === dt ||
       m.name.toLowerCase().includes(dt) ||
       mIngredients.some(i => i.includes(dt) || dt.includes(i))
-    )) {
-      return false;
-    }
-
-    // 3. HARD Filter Disliked Ingredients
-    if (allDislikedIngredients.some(di => 
-      mIngredients.some(ing => ing.includes(di) || di.includes(ing)) ||
-      m.name.toLowerCase().includes(di)
     )) {
       return false;
     }

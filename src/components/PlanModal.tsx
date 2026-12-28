@@ -4,7 +4,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, Sparkles } from 'lucide-react';
 import { Group, PlannedMeal, PersonProfile, InventoryItem, UserProfile } from '../types';
 import { Meal, RecipeIngredient, ALL_MEALS } from '../data/recipes';
-import { getTopMeals, getSmartSubstitutions } from '../services/recommendationEngine';
+import { getTopMeals, getSmartSubstitutions, getActiveConstraints, resolveMemberIds } from '../services/recommendationEngine';
+import { filterSafeMeals, hasDietLimits } from '../utils/dietSafety';
+import { useToast } from './Toast';
 import { suggestFreeTextOptions } from '../services/mealPhotoAnalyzer';
 
 interface PlanModalProps {
@@ -58,6 +60,10 @@ export function PlanModal({
   checkIngredient,
   setNewMealIngredients
 }: PlanModalProps) {
+  const { showToast } = useToast();
+  const memberIds = resolveMemberIds(newMealGroupId, groups, household);
+  const constraints = getActiveConstraints(memberIds, household);
+  const constraintsKey = JSON.stringify(constraints);
   const [mealSuggestions, setMealSuggestions] = React.useState<{text: string, isAi?: boolean}[]>([]);
   const debounceRef = React.useRef<NodeJS.Timeout | undefined>(undefined);
 
@@ -66,11 +72,11 @@ export function PlanModal({
     if (!term) { setMealSuggestions([]); return; }
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
-      const allNames = Array.from(new Set([...ALL_MEALS, ...globalRecipes].map(m => m.name)));
+      const allNames = Array.from(new Set(filterSafeMeals([...ALL_MEALS, ...globalRecipes], constraints).map(m => m.name)));
       const local = allNames.filter(n => n.toLowerCase().includes(term)).slice(0, 5);
       if (local.length > 0) {
         setMealSuggestions(local.map(text => ({ text })));
-      } else if (term.length >= 3) {
+      } else if (term.length >= 3 && !hasDietLimits(constraints)) { // a bare dish name can't be checked
         const aiOptions = await suggestFreeTextOptions('mealName', term);
         setMealSuggestions(aiOptions.map(text => ({ text, isAi: true })));
       } else {
@@ -78,7 +84,7 @@ export function PlanModal({
       }
     }, 600);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [newMealName, globalRecipes]);
+  }, [newMealName, globalRecipes, constraintsKey]);
 
   return (
     <AnimatePresence>
@@ -155,15 +161,13 @@ export function PlanModal({
                   <button
                     type="button"
                     onClick={() => {
-                      const group = groups.find(g => g.id === newMealGroupId) || groups[0];
-                      const memberIds = group ? group.memberIds : [];
                       const topMeals = getTopMeals(1, plannedMeals.map(m => m.recipeId || ''), memberIds, globalRecipes, household, dislikedTags, likedTags, profile, inventory, favorites);
                       if (topMeals.length > 0) {
                         const meal = topMeals[0];
                         setNewMealName(meal.name);
                         
                         const missingIngredients = meal.ingredients.filter(i => !checkIngredient(i.name)).map(i => i.name);
-                        const substitutions = getSmartSubstitutions(missingIngredients, inventory, meal.ingredients.map(i => i.name));
+                        const substitutions = getSmartSubstitutions(missingIngredients, inventory, meal.ingredients.map(i => i.name), constraints);
                         
                         const swappedIngredients = meal.ingredients.map(ing => {
                           const sub = substitutions.find(s => s.original === ing.name);
@@ -171,6 +175,8 @@ export function PlanModal({
                         });
                         
                         setNewMealIngredients(swappedIngredients);
+                      } else {
+                        showToast("No recipe we have passes the diet check for this group. Generate some on the menu first.", 'error');
                       }
                     }}
                     className="text-xs font-bold text-[#FC5200] hover:text-[#FC5200] flex items-center gap-1 transition-colors"

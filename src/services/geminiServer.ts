@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { ALL_MEALS, Meal } from "../data/recipes";
+import { filterSafeMeals, getUncheckableLimits, isMealSafe } from "../utils/dietSafety";
 import { recordGeminiUsage, addRequestCostEur } from "./aiUsage";
 import { IMAGE_GENERATION_ESTIMATE_EUR } from "./aiCostConfig";
 import { notifyIfGeminiBillingError } from "./geminiAlert";
@@ -114,9 +115,12 @@ export function getCuratedFallbackRecipes(
   dislikedIngredients: string[] = [],
   favoriteCuisines: string[] = [],
   seenMealNames: string[] = [],
-  specificMealType?: string
+  specificMealType?: string,
+  healthConditions: string[] = []
 ): Meal[] {
-  let pool = [...ALL_MEALS];
+  // Only recipes that pass the diet check. If few are left, return few: never top up with unsafe ones.
+  const safeMeals = filterSafeMeals(ALL_MEALS, { dietary, dislikedIngredients, healthConditions });
+  let pool = safeMeals;
 
   // Filter by meal type if specified
   if (specificMealType && specificMealType !== 'All') {
@@ -126,30 +130,9 @@ export function getCuratedFallbackRecipes(
     }
   }
 
-  // Filter out disliked ingredients
-  if (dislikedIngredients.length > 0) {
-    const lowerDislikes = dislikedIngredients.map(d => d.toLowerCase().trim());
-    pool = pool.filter(m => {
-      const ingNames = m.ingredients.map(i => i.name.toLowerCase());
-      return !lowerDislikes.some(d => ingNames.some(i => i.includes(d)));
-    });
-  }
-
-  // Filter by dietary if possible
-  if (dietary.length > 0) {
-    const lowerDietary = dietary.map(d => d.toLowerCase().trim());
-    if (lowerDietary.includes('vegetarian') || lowerDietary.includes('vegan')) {
-      pool = pool.filter(m => {
-        const meatTerms = ['chicken', 'beef', 'pork', 'salmon', 'tuna', 'shrimp', 'turkey', 'bacon', 'steak', 'fish'];
-        const ingNames = m.ingredients.map(i => i.name.toLowerCase());
-        return !meatTerms.some(meat => ingNames.some(i => i.includes(meat)));
-      });
-    }
-  }
-
-  // If pool is too small, replenish from ALL_MEALS
+  // If the meal type leaves too few, add other safe recipes
   if (pool.length < count) {
-    pool = [...pool, ...ALL_MEALS];
+    pool = [...pool, ...safeMeals.filter(m => !pool.includes(m))];
   }
 
   // Shuffle pool
@@ -340,6 +323,12 @@ export async function serverGenerateRecipes(
       Make sure ingredient 'amount' fields are realistic (e.g. "1 cup", "2 tbsp", "500g").
       Image URL: Leave the 'image' field as an empty string "".
       Keep tags lowercase. Ensure all requested constraints are completely respected.
+      ${dietary.length || dislikedIngredients.length || healthConditions.length ? `
+      FOOD SAFETY: every recipe is checked automatically against the restrictions above and is thrown away if anything is unclear.
+      - No ingredient, garnish, side or cooking step may use a restricted food, not even as an option.
+      - Name shop-bought products with the exact version to buy, e.g. "gluten-free soy sauce (tamari)", "vegan curry paste", "gluten-free vegetable stock", "certified gluten-free oats", "nut-free dark chocolate".
+      - List every ingredient that the steps mention.
+      ` : ''}
     `;
 
     let response;
@@ -415,13 +404,19 @@ export async function serverGenerateRecipes(
 
     const text = response?.text || "[]";
     const parsed = JSON.parse(text);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
+    if (Array.isArray(parsed)) {
+      // The model is told the limits, but it can slip: check what it actually wrote. What it was asked to
+      // respect counts as "generated for" here; the browser records the same when it receives the recipes.
+      const constraints = { dietary, dislikedIngredients, healthConditions };
+      const generatedFor = getUncheckableLimits(constraints);
+      const safe = parsed.filter(r => r && typeof r === 'object' && isMealSafe({ ...r, generatedFor }, constraints));
+      if (safe.length < parsed.length) console.warn(`[SERVER] Diet check dropped ${parsed.length - safe.length} of ${parsed.length} generated recipes.`);
+      if (safe.length > 0) return safe;
     }
-    return getCuratedFallbackRecipes(count, dietary, dislikedIngredients, favoriteCuisines, seenMealNames, specificMealType);
+    return getCuratedFallbackRecipes(count, dietary, dislikedIngredients, favoriteCuisines, seenMealNames, specificMealType, healthConditions);
   } catch (error) {
     // Quota limit expected occasionally; fallback is used quietly.
-    return getCuratedFallbackRecipes(count, dietary, dislikedIngredients, favoriteCuisines, seenMealNames, specificMealType);
+    return getCuratedFallbackRecipes(count, dietary, dislikedIngredients, favoriteCuisines, seenMealNames, specificMealType, healthConditions);
   }
 }
 

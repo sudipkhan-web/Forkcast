@@ -5,7 +5,8 @@ import { Group, PersonProfile, InventoryItem, UserProfile } from '../types';
 import { Meal, ALL_MEALS } from '../data/recipes';
 import { MealCard } from '../components/MealCard';
 import { generateRecipes } from '../services/recipeGenerator';
-import { getActiveConstraints, getSmartSubstitutions } from '../services/recommendationEngine';
+import { getSmartSubstitutions } from '../services/recommendationEngine';
+import { DietConstraints, getUncheckableLimits, hasDietLimits } from '../utils/dietSafety';
 import { getPrimaryPerson } from '../utils/mealUtils';
 import { useAppContext } from '../context/AppContext';
 import { useToast } from '../components/Toast';
@@ -43,6 +44,8 @@ interface HomeViewProps {
   seenMealIds: string[];
   globalRecipes: Meal[];
   setSuggestions: React.Dispatch<React.SetStateAction<(Meal & { dynamicReason: string, groupReason?: string })[]>>;
+  /** Diets, excluded foods, conditions and favourite cuisines of everyone being cooked for. */
+  constraints: Required<DietConstraints> & { favoriteCuisines: string[] };
   profile: UserProfile;
   setProfile: React.Dispatch<React.SetStateAction<UserProfile>>;
 }
@@ -71,10 +74,12 @@ export function HomeView({
   seenMealIds,
   globalRecipes,
   setSuggestions,
+  constraints,
   profile,
   setProfile
 }: HomeViewProps) {
   const { showToast } = useToast();
+  const dietLimited = hasDietLimits(constraints);
   const [mealTypeFilter, setMealTypeFilter] = React.useState<string>('All');
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [isScanningMeal, setIsScanningMeal] = React.useState(false);
@@ -206,7 +211,7 @@ export function HomeView({
     const liked = Object.entries(likedTags).sort((a, b) => b[1] - a[1]).slice(0, 10).map(e => e[0]);
     const disliked = Object.entries(dislikedTags).sort((a, b) => b[1] - a[1]).slice(0, 10).map(e => e[0]);
     const primaryPerson = getPrimaryPerson(household);
-    const { dietary, dislikedIngredients, favoriteCuisines, healthConditions } = getActiveConstraints(selectedGroupId ? groups.find(g => g.id === selectedGroupId)?.memberIds || [] : [primaryPerson?.id || ''], household);
+    const { dietary, dislikedIngredients, favoriteCuisines, healthConditions } = constraints;
     const goals: string[] = [];
     const seenNames = [...ALL_MEALS, ...globalRecipes, ...suggestions].map(m => m.name);
     const inventoryNames = inventory.map(i => i.name);
@@ -239,6 +244,8 @@ export function HomeView({
       } else {
         setSuggestions([...mapped, ...suggestions]);
       }
+    } else if (dietLimited) {
+      showToast("No new recipe passed your diet check this time. Please try again.", 'error');
     }
   };
 
@@ -502,13 +509,15 @@ export function HomeView({
               exit={{ opacity: 0 }}
               className="text-center py-10 opacity-70 text-sm text-stone-400"
             >
-              No {mealTypeFilter.toLowerCase()} recipes available right now. Click the generate button below to get some ideas!
+              {dietLimited
+                ? `No ${mealTypeFilter === 'All' ? '' : `${mealTypeFilter.toLowerCase()} `}recipe we have passes the check for your diet and excluded foods. Tap the generate button below to create some that do.`
+                : `No ${mealTypeFilter.toLowerCase()} recipes available right now. Click the generate button below to get some ideas!`}
             </motion.div>
           ) : (
             filteredSuggestions.slice(0, 8).map(meal => {
               const availableIngredients = meal.ingredients?.filter(i => checkIngredient(i.name)).map(i => i.name) || [];
               const missingIngredients = meal.ingredients?.filter(i => !checkIngredient(i.name)).map(i => i.name) || [];
-              const substitutions = getSmartSubstitutions(missingIngredients, inventory, meal.ingredients?.map(i => i.name) || []);
+              const substitutions = getSmartSubstitutions(missingIngredients, inventory, meal.ingredients?.map(i => i.name) || [], constraints);
               return (
                 <MealCard 
                   key={meal.id} 
@@ -532,6 +541,12 @@ export function HomeView({
         </AnimatePresence>
       </div>
       
+      {dietLimited && filteredSuggestions.length > 0 && (
+        <p className="text-stone-400 text-xs px-8 text-center mt-4">
+          {getUncheckableLimits(constraints).length > 0 ? 'Showing only recipes made for your profile' : 'Showing only recipes that pass the check for your diet and excluded foods'}
+          {filteredSuggestions.length < 8 ? ', so this list is short' : ''}. Always read the labels if you have an allergy or a medical condition.
+        </p>
+      )}
       <p className="text-stone-400 text-xs font-medium px-2 text-center mt-4">Swipe right to favorite, left to replace</p>
       
       <div className="px-6 mt-6 pb-6">

@@ -12,6 +12,8 @@ import { trackBehavior, TrackingAction } from '../services/behaviorTracking';
 
 interface FavoritesViewProps {
   favorites: Meal[];
+  /** Saved recipes left out because they don't fit the current diet. */
+  hiddenCount: number;
   setFavorites: React.Dispatch<React.SetStateAction<Meal[]>>;
   setActiveTab: (tab: any) => void;
   handleSelectMeal: (meal: Meal) => void;
@@ -20,6 +22,7 @@ interface FavoritesViewProps {
 
 export function FavoritesView({
   favorites,
+  hiddenCount,
   setFavorites,
   setActiveTab,
   handleSelectMeal,
@@ -59,10 +62,15 @@ export function FavoritesView({
       </header>
 
       <div className="flex-1 overflow-y-auto p-6">
+        {hiddenCount > 0 && (
+          <p className="text-xs text-stone-400 mb-4">
+            {hiddenCount === 1 ? '1 saved recipe is' : `${hiddenCount} saved recipes are`} hidden because {hiddenCount === 1 ? "it doesn't" : "they don't"} fit the diet of who you're cooking for.
+          </p>
+        )}
         {favorites.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-stone-400 space-y-4">
             <Star className="w-12 h-12 opacity-20" />
-            <p className="text-sm">No saved recipes yet. Swipe right on a meal to save it!</p>
+            <p className="text-sm">{hiddenCount > 0 ? 'No saved recipes fit right now.' : 'No saved recipes yet. Swipe right on a meal to save it!'}</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-6">

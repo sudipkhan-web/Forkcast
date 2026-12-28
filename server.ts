@@ -229,7 +229,8 @@ async function startServer() {
         dislikedIngredients || [],
         favoriteCuisines || [],
         seenMealNames || [],
-        specificMealType
+        specificMealType,
+        healthConditions || []
       );
       res.json(fallbacks);
     } catch (error: any) {
@@ -240,7 +241,8 @@ async function startServer() {
         req.body?.dislikedIngredients || [],
         req.body?.favoriteCuisines || [],
         req.body?.seenMealNames || [],
-        req.body?.specificMealType
+        req.body?.specificMealType,
+        req.body?.healthConditions || []
       );
       res.json(fallbacks);
     }

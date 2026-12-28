@@ -21,20 +21,17 @@ export const getNextDays = (numDays: number) => {
 };
 
 /**
- * Adjusts ingredient amounts and names based on the group size and dietary constraints.
- * Scales quantities mathematically and applies text replacements for specific dietary needs.
+ * Scales ingredient amounts to the group size. Names stay as they are: recipes have already passed the
+ * diet check, and swapping words here once turned "coconut milk" into "coconut almond milk".
  * @param {RecipeIngredient[]} ingredients - The original recipe ingredients.
  * @param {string[]} memberIds - The IDs of the members the meal is being planned for.
- * @param {PersonProfile[]} household - The household members.
  * @returns {RecipeIngredient[]} An array of adjusted ingredients.
  */
-export const getAdjustedIngredients = (ingredients: RecipeIngredient[], memberIds: string[], household: PersonProfile[]) => {
+export const getAdjustedIngredients = (ingredients: RecipeIngredient[], memberIds: string[]) => {
   if (!ingredients) return [];
   const numPeople = memberIds.length || 1;
-  const { dietary, dislikedIngredients } = getActiveConstraints(memberIds, household);
 
   return ingredients.map(ing => {
-    let name = ing.name;
     let amount = ing.amount;
 
     // Adjust amount based on numPeople
@@ -54,32 +51,7 @@ export const getAdjustedIngredients = (ingredients: RecipeIngredient[], memberId
       }
     }
 
-    // Adjust name based on dietary preferences
-    if (dietary.includes('Vegetarian') || dietary.includes('Vegan')) {
-      if (name.toLowerCase().includes('chicken')) name = name.replace(/chicken/i, 'Tofu');
-      if (name.toLowerCase().includes('beef')) name = name.replace(/beef/i, 'Tempeh');
-      if (name.toLowerCase().includes('pork')) name = name.replace(/pork/i, 'Seitan');
-      if (name.toLowerCase().includes('bacon')) name = name.replace(/bacon/i, 'Vegan Bacon');
-    }
-    if (dietary.includes('Vegan')) {
-      if (name.toLowerCase().includes('cheese')) name = name.replace(/cheese/i, 'Vegan Cheese');
-      if (name.toLowerCase().includes('butter')) name = name.replace(/butter/i, 'Vegan Butter');
-      if (name.toLowerCase().includes('milk')) name = name.replace(/milk/i, 'Almond Milk');
-      if (name.toLowerCase().includes('egg')) name = name.replace(/egg/i, 'Flax Egg');
-    }
-    if (dietary.includes('Gluten-Free')) {
-      if (name.toLowerCase().includes('pasta')) name = name.replace(/pasta/i, 'Gluten-Free Pasta');
-      if (name.toLowerCase().includes('bread')) name = name.replace(/bread/i, 'Gluten-Free Bread');
-      if (name.toLowerCase().includes('flour')) name = name.replace(/flour/i, 'Almond Flour');
-      if (name.toLowerCase().includes('soy sauce')) name = name.replace(/soy sauce/i, 'Tamari');
-    }
-
-    const isDisliked = dislikedIngredients.some(d => name.toLowerCase().includes(d.toLowerCase()));
-    if (isDisliked) {
-      name = `${name} (Substitute)`;
-    }
-
-    return { name, amount, originalName: ing.name };
+    return { name: ing.name, amount, originalName: ing.name };
   });
 };
 
@@ -122,7 +94,7 @@ export const calculateConfidence = (
   if (usesExpiring) confidence += 10;
   
   // Preferences factor (up to 10%)
-  const { dietary, dislikedIngredients, favoriteCuisines } = getActiveConstraints(activeMemberIds, household);
+  const { favoriteCuisines } = getActiveConstraints(activeMemberIds, household);
   if (favoriteCuisines.includes(meal.cuisine)) confidence += 5;
   
   // Liked tags factor
@@ -131,17 +103,6 @@ export const calculateConfidence = (
     if (likedTags[tag]) tagScore += 1;
   });
   confidence += Math.min(5, tagScore);
-  
-  // Penalize for violating restrictions
-  if (dietary.includes('Vegetarian') && !meal.tags?.includes('vegetarian')) confidence -= 50;
-  if (dietary.includes('Vegan') && !meal.tags?.includes('vegan')) confidence -= 50;
-  if (dietary.includes('Gluten-Free') && !meal.tags?.includes('gluten-free')) confidence -= 50;
-  if (dietary.includes('Keto') && !meal.tags?.includes('keto')) confidence -= 50;
-  
-  const hasDisliked = meal.ingredients?.some(ing => 
-    dislikedIngredients.some(disliked => ing.name.toLowerCase().includes(disliked.toLowerCase()))
-  );
-  if (hasDisliked) confidence -= 50;
   
   return Math.max(0, Math.min(99, confidence)); // Cap between 0 and 99%
 };
