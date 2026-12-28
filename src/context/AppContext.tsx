@@ -2,7 +2,7 @@ import { useToast } from '../components/Toast';
 import { normalizeMeal } from '../utils/normalizeMeal';
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { auth, db } from '../firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, doc, onSnapshot, setDoc, deleteDoc, QuerySnapshot } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../firebaseUtils';
 import { initNotifications } from '../services/notificationService';
@@ -133,8 +133,10 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
     if (!userId || !isAuthReady) return;
 
+    let hadProfile = false;
     const unsubProfile = onSnapshot(doc(db, 'users', userId), (docSnap) => {
       if (docSnap.exists()) {
+        hadProfile = true;
         const data = docSnap.data();
         setProfile(prev => {
           const next = {
@@ -165,6 +167,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         setLikedMealIds(prev => JSON.stringify(prev) === JSON.stringify(data.likedMealIds || []) ? prev : (data.likedMealIds || []));
         setDislikedMealIds(prev => JSON.stringify(prev) === JSON.stringify(data.dislikedMealIds || []) ? prev : (data.dislikedMealIds || []));
         setQueuedSuggestions(prev => JSON.stringify(prev) === JSON.stringify(data.queuedSuggestions || []) ? prev : (data.queuedSuggestions || []));
+      } else if (hadProfile) {
+        // The account was deleted on another device: sign out here instead of recreating the profile.
+        signOut(auth).catch(console.error);
       } else {
         setDoc(doc(db, 'users', userId), {
           uid: userId,

@@ -20,6 +20,7 @@ import { apiRateLimit } from "./src/services/rateLimit";
 import { reportError, reportClientError } from "./src/services/errorAlert";
 import { enforceFreeTierCap, getUsageStatus, addRequestCostEur } from "./src/services/aiUsage";
 import { VOICE_SESSION_ESTIMATE_EUR } from "./src/services/aiCostConfig";
+import { handleDeleteAccount } from "./src/services/accountDeletionServer";
 
 async function startServer() {
   const app = express();
@@ -66,6 +67,9 @@ async function startServer() {
   app.get("/api/usage", async (req: AuthedRequest, res) => {
     res.json(await getUsageStatus(req.uid!, req.email, req.emailVerified));
   });
+
+  // Deletes the signed-in user's data and account (Profile > Delete account, and the under-18 button)
+  app.post("/api/account/delete", handleDeleteAccount);
 
   // Short-lived, single-use token for the voice assistant (Gemini Live).
   // The real GEMINI_API_KEY never leaves the server.

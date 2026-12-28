@@ -23,7 +23,7 @@ import { sendAlertEmail } from './feedbackServer';
  */
 
 let db: Firestore | null = null;
-function firestore(): Firestore {
+export function firestore(): Firestore {
   if (!db) {
     const app = getApps()[0] ?? initializeApp({ projectId: firebaseConfig.projectId });
     db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -95,7 +95,14 @@ function globalDayDocId(d = new Date()) {
   return `_global-${d.toISOString().slice(0, 10)}`;
 }
 
+/** Users deleted since this server started: a request that finishes late must not recreate their record. */
+const deletedUids = new Set<string>();
+export function stopRecordingUsage(uid: string) {
+  deletedUids.add(uid);
+}
+
 async function addUsage(uid: string, eur: number) {
+  if (deletedUids.has(uid)) return;
   const month = currentMonth();
   const ref = firestore().collection('aiUsage').doc(uid);
   const globalRef = firestore().collection('aiUsage').doc(globalDayDocId());
@@ -133,7 +140,7 @@ async function dailyCeilingReached(): Promise<boolean> {
 }
 
 /** Paths under /api that are never blocked by the cap. */
-const UNMETERED = new Set(['/usage', '/settings/notifications']);
+const UNMETERED = new Set(['/usage', '/settings/notifications', '/account/delete']);
 
 /**
  * Express middleware for /api (after requireFirebaseUser): blocks free users who

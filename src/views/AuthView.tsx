@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChefHat } from 'lucide-react';
 import { CARD, PRIMARY_BUTTON } from '../styles/designTokens';
 import { auth, db } from '../firebase';
 import { signInWithPopup, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { BRAND } from '../brand';
+import { ACCOUNT_DELETED_NOTICE_KEY } from '../services/accountDeletion';
 import { ConsentCheckboxes, CONSENT_TEXT, consentFields } from '../components/ConsentCheckboxes';
 
 function getAuthErrorMessage(code: string): string {
@@ -43,6 +44,17 @@ export function AuthView() {
   const [authErrorCode, setAuthErrorCode] = useState('');
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [healthConsent, setHealthConsent] = useState(false);
+
+  // One-time confirmation after an account deletion (see accountDeletion.ts).
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    try {
+      const text = sessionStorage.getItem(ACCOUNT_DELETED_NOTICE_KEY);
+      if (!text) return;
+      setNotice(text);
+      sessionStorage.removeItem(ACCOUNT_DELETED_NOTICE_KEY);
+    } catch { /* storage blocked: skip the notice */ }
+  }, []);
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,6 +130,9 @@ export function AuthView() {
         <h1 className="text-3xl font-display font-bold text-white mb-2">{BRAND.name}</h1>
         <p className="text-stone-300 text-base font-medium">{BRAND.tagline}</p>
         <p className="text-stone-500 text-sm mb-8">{BRAND.audience}</p>
+        {notice && (
+          <p role="status" className="bg-stone-800 text-stone-200 rounded-xl px-4 py-3 text-sm mb-6">{notice}</p>
+        )}
         
         <button
           onClick={handleGoogleSignIn}
