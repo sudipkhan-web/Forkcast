@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { deleteUser, signOut } from 'firebase/auth';
-import { deleteDoc, doc } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { deleteMyAccount } from '../services/accountDeletion';
 import { CARD, PRIMARY_BUTTON } from '../styles/designTokens';
 import { BRAND } from '../brand';
 import { ConsentCheckboxes, CONSENT_TEXT } from '../components/ConsentCheckboxes';
@@ -23,6 +21,7 @@ export function TermsGateView({ onAccept }: TermsGateViewProps) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [showUnder18, setShowUnder18] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
   const canContinue = ageConfirmed && healthConsent && !saving;
 
@@ -42,17 +41,15 @@ export function TermsGateView({ onAccept }: TermsGateViewProps) {
     }
   };
 
-  // Under-18: remove the account and its profile, then sign out.
+  // Under-18: delete the account and all its data, then sign out (same route as Profile > Delete account).
   const handleUnder18 = async () => {
-    const user = auth.currentUser;
-    if (!user) return;
+    setError('');
+    setRemoving(true);
     try {
-      await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
-      await deleteUser(user);
-    } catch (e) {
-      // deleteUser can require a recent sign-in; at minimum, sign out.
-      console.warn('[Consent] Could not delete under-18 account automatically:', e);
-      await signOut(auth);
+      await deleteMyAccount();
+    } catch (e: any) {
+      setError(e?.message || "We couldn't remove this account. Please try again.");
+      setRemoving(false);
     }
   };
 
@@ -64,11 +61,13 @@ export function TermsGateView({ onAccept }: TermsGateViewProps) {
           <p className="text-stone-400 text-sm mb-8">
             You need to be 18 or older to use {BRAND.name}. We'll remove this account and won't keep any of its data.
           </p>
-          <button onClick={handleUnder18} className={`${PRIMARY_BUTTON} w-full py-3 text-sm`}>
-            Remove account and sign out
+          {error && <p role="alert" className="text-sm text-red-400 mb-4">{error}</p>}
+          <button onClick={handleUnder18} disabled={removing} className={`${PRIMARY_BUTTON} w-full py-3 text-sm disabled:opacity-60`}>
+            {removing ? 'Removing…' : 'Remove account and sign out'}
           </button>
           <button
-            onClick={() => setShowUnder18(false)}
+            onClick={() => { setShowUnder18(false); setError(''); }}
+            disabled={removing}
             className="text-stone-500 text-sm hover:text-white mt-4 font-medium transition-colors"
           >
             Go back
@@ -112,7 +111,7 @@ export function TermsGateView({ onAccept }: TermsGateViewProps) {
           </button>
         </div>
         <button
-          onClick={() => setShowUnder18(true)}
+          onClick={() => { setShowUnder18(true); setError(''); }}
           className="text-stone-500 text-sm hover:text-white mt-4 font-medium transition-colors"
         >
           I'm under 18
