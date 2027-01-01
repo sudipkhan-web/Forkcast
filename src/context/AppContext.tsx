@@ -1,6 +1,7 @@
 import { useToast } from '../components/Toast';
 import { normalizeMeal } from '../utils/normalizeMeal';
-import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import { getEatenMeals } from '../utils/eatenMeals';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
 import { auth, db } from '../firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, doc, onSnapshot, setDoc, deleteDoc, QuerySnapshot } from 'firebase/firestore';
@@ -89,7 +90,12 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [likedMealIds, setLikedMealIds] = useState<string[]>([]);
   const [dislikedMealIds, setDislikedMealIds] = useState<string[]>([]);
   const [appNotifications, setAppNotifications] = useState<AppNotification[]>([]);
-  const [trainingLogs, setTrainingLogs] = useState<any[]>([]);
+  const [storedTrainingLogs, setTrainingLogs] = useState<any[]>([]);
+  // Everything that shows or adds up meals reads this, so recipes that were only opened never count.
+  const trainingLogs = useMemo(
+    () => storedTrainingLogs.map(log => ({ ...log, acceptedMeals: getEatenMeals(log.acceptedMeals, log.date, plannedMeals) })),
+    [storedTrainingLogs, plannedMeals],
+  );
   const triggersRunRef = useRef(false);
 
   useEffect(() => {
