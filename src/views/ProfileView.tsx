@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { CARD, ICON_BUTTON, PRIMARY_BUTTON, PILL, STEPPER } from '../styles/designTokens';
 import { motion, AnimatePresence } from 'motion/react';
-import { Heart, Star, Share, User, Leaf, Ban, X, Target, Users, Plus, ChefHat, Clock, LogOut, Activity, Bell, Calendar, ShoppingCart, Archive, Mail, Sparkles, Check, ChevronDown, ChevronUp, Settings, Info , ChevronRight, Pill , Zap, ThumbsDown, MessageSquare, Trash2 } from 'lucide-react';
+import { Heart, Star, Share, User, Leaf, Ban, X, Target, Users, Plus, ChefHat, Clock, LogOut, Activity, Bell, Calendar, ShoppingCart, Archive, Sparkles, Check, ChevronDown, ChevronUp, Settings, Info , ChevronRight, Pill , Zap, ThumbsDown, MessageSquare, Trash2 } from 'lucide-react';
 import { PersonProfile, Group, UserProfile, AppNotification } from '../types';
 import { Meal, ALL_MEALS } from '../data/recipes';
 import { DIETARY_OPTIONS, CUISINE_OPTIONS, HEALTH_CONDITIONS, SKILL_OPTIONS, TIME_OPTIONS, COMMON_DISLIKED_INGREDIENTS, COMMON_INGREDIENTS, BIOLOGICAL_SEX_OPTIONS, RACE_TYPE_OPTIONS } from '../constants';
@@ -10,6 +10,7 @@ import { signOut } from 'firebase/auth';
 import { doc, setDoc, getDocs, collection, query, where, updateDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { DeleteAccountModal } from '../components/DeleteAccountModal';
+import { WeeklyEmailSettings } from '../components/WeeklyEmail';
 import { NotificationBell } from '../components/NotificationBell';
 import { initNotifications } from '../services/notificationService';
 import { suggestFreeTextOptions } from '../services/mealPhotoAnalyzer';
@@ -494,44 +495,6 @@ export function ProfileView({
                     </label>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-stone-800 flex items-center justify-center text-stone-500">
-                        <Mail className="w-4 h-4" />
-                      </div>
-                      <div className="text-sm text-stone-300 font-medium">Email Notifications</div>
-                    </div>
-                    <label className="flex items-center relative w-max cursor-pointer select-none">
-                      <input 
-                        type="checkbox" 
-                        className="appearance-none transition-colors cursor-pointer w-9 h-5 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white focus:ring-indigo-500 bg-stone-200 checked:bg-indigo-500"
-                        checked={profile.notifications?.emailNotifications || false}
-                        onChange={async (e) => {
-                          const newNotifications = { ...profile.notifications!, emailNotifications: e.target.checked };
-                          setProfile(prev => ({ ...prev, notifications: newNotifications }));
-                          if (auth.currentUser) {
-                            setDoc(doc(db, 'users', auth.currentUser.uid), { notifications: newNotifications }, { merge: true });
-                            
-                            try {
-                              await apiFetch('/api/settings/notifications', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                  userId: auth.currentUser.uid,
-                                  emailNotificationEnabled: e.target.checked
-                                })
-                              });
-                            } catch (error) {
-                              console.error('Failed to notify server of email preference change', error);
-                            }
-                          }
-                        }}
-                      />
-                      <span className="w-4 h-4 relative -left-8 rounded-full transform transition-transform bg-stone-900 shadow-sm pointer-events-none block" style={{ transform: profile.notifications?.emailNotifications ? 'translateX(16px)' : 'translateY(0px)' }} />
-                    </label>
-                  </div>
-                  
-
                   <div className="pt-4 mt-2 border-t border-stone-100">
                     <button
                       onClick={async () => {
@@ -579,6 +542,7 @@ export function ProfileView({
                 </div>
               )}
             </section>
+            <WeeklyEmailSettings />
             <section className="pt-6 border-t border-stone-800 mt-8">
               <div className="flex items-center gap-2 mb-4">
                 <Bell className="w-5 h-5 text-[#FC5200]" />

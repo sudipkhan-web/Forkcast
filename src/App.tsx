@@ -16,6 +16,7 @@ import { getOrGenerateRecipeImage } from './services/imageGenerator';
 import { getNextDays, getAdjustedIngredients, calculateConfidence, getPrimaryPerson } from './utils/mealUtils';
 import { getTodayMacros } from './utils/progressUtils';
 import { getEatenMeals } from './utils/eatenMeals';
+import { WeeklyEmailPrompt } from './components/WeeklyEmail';
 import { MealCard } from './components/MealCard';
 import { TasteLearningScreen } from './components/TasteLearningScreen';
 import { useShoppingList } from './hooks/useShoppingList';
@@ -356,6 +357,24 @@ function MainApp() {
     }
     setSelectedMeal(meal ? normalizeMeal(meal) : null);
   };
+
+  // Links in the weekly email: ?recipe=<id> opens that recipe, ?open=weekly-email opens its settings.
+  // Kept until sign-in and the diets have loaded, and removed from the address so a reload is normal.
+  const [linkedRecipeId, setLinkedRecipeId] = useState(() => new URLSearchParams(window.location.search).get('recipe') || '');
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('open') === 'weekly-email') setActiveTab('profile');
+    if (params.has('recipe') || params.has('open')) window.history.replaceState(null, '', window.location.pathname);
+  }, []);
+  useEffect(() => {
+    if (!linkedRecipeId || !isHouseholdLoaded) return;
+    // A saved recipe may arrive a moment later; the effect runs again when it does.
+    const meal = [...favorites, ...ALL_MEALS].find(m => m.id === linkedRecipeId);
+    if (!meal) return;
+    setLinkedRecipeId('');
+    handleSelectMeal(meal);
+  }, [linkedRecipeId, isHouseholdLoaded, favorites]);
+
   const [acceptedSubstitutions, setAcceptedSubstitutions] = useState<string[]>([]);
   
   const shoppingListProps = useShoppingList(shoppingList, setShoppingList, inventory);
@@ -1762,6 +1781,8 @@ function MainApp() {
           </button>
         </div>
       </nav>
+
+      {activeTab === 'home' && !selectedMeal && !linkedRecipeId && !showSplash && <WeeklyEmailPrompt />}
 
       {/* Voice Assistant: only here, so nobody can talk to the AI before consent and set-up are done. */}
       <VoiceAssistantUI

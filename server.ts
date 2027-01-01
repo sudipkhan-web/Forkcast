@@ -20,6 +20,7 @@ import { apiRateLimit } from "./src/services/rateLimit";
 import { reportError, reportClientError } from "./src/services/errorAlert";
 import { enforceFreeTierCap, getUsageStatus, addRequestCostEur } from "./src/services/aiUsage";
 import { VOICE_SESSION_ESTIMATE_EUR } from "./src/services/aiCostConfig";
+import { registerDigestRoutes } from "./src/services/digest/digestServer";
 import { handleDeleteAccount } from "./src/services/accountDeletionServer";
 
 async function startServer() {
@@ -286,12 +287,8 @@ async function startServer() {
     }
   });
 
-  app.post("/api/settings/notifications", (req: AuthedRequest, res) => {
-    // Use the verified uid from the sign-in token, never an id sent in the request body.
-    const { emailNotificationEnabled } = req.body;
-    console.log(`[SERVER] User ${req.uid} toggled email notifications to: ${emailNotificationEnabled}`);
-    res.json({ success: true, emailNotificationEnabled });
-  });
+  // Weekly email digest: sign-up, confirm and stop links, and the admin's weekly batch
+  registerDigestRoutes(app);
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {

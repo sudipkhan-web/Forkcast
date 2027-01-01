@@ -140,14 +140,14 @@ async function dailyCeilingReached(): Promise<boolean> {
 }
 
 /** Paths under /api that are never blocked by the cap. */
-const UNMETERED = new Set(['/usage', '/settings/notifications', '/account/delete']);
+const UNMETERED = new Set(['/usage', '/account/delete']);
 
 /**
  * Express middleware for /api (after requireFirebaseUser): blocks free users who
  * are over this month's cap with HTTP 402, otherwise meters the request.
  */
 export async function enforceFreeTierCap(req: AuthedRequest, res: Response, next: NextFunction) {
-  if (UNMETERED.has(req.path) || !req.uid) return next();
+  if (UNMETERED.has(req.path) || req.path.startsWith('/digest') || !req.uid) return next();
   const uid = req.uid;
   if (await dailyCeilingReached()) {
     return res.status(503).json({ error: 'AI is resting until tomorrow. Please try again later.', code: 'daily_ceiling' });

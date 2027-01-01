@@ -51,8 +51,16 @@ Firebase configuration is in `firebase-applet-config.json` (a public web config;
 Users can delete everything themselves in Profile > Delete account. If someone emails instead:
 
 1. **Check it is them.** Only act on a request sent from the account's own email address, and finish within one month (GDPR Article 12). If they can still sign in, reply with the in-app route: it is the quickest and most complete.
-2. **If they can't sign in,** open the Firebase console, find their User UID under Authentication, and in Firestore delete the document `users/{UID}` (this includes its subcollections), `aiUsage/{UID}`, `pilotTesters/{email}` and every `feedback` document with that `uid`. In `recipes` documents with that `uid`, set `uid` to `deleted-user` and `reason` to empty. Delete the Authentication account last.
+2. **If they can't sign in,** open the Firebase console, find their User UID under Authentication, and in Firestore delete the document `users/{UID}` (this includes its subcollections), `aiUsage/{UID}`, `digestSubscriptions/{UID}`, `pilotTesters/{email}` and every `feedback` document with that `uid`. In `recipes` documents with that `uid`, set `uid` to `deleted-user` and `reason` to empty. Delete the Authentication account last.
 3. **Clear the inbox.** Search the feedback inbox for their email address and UID, delete those feedback emails, then reply that it is done.
+
+## Weekly email digest (Alpha)
+
+A personal weekly email, built from fixed rules (no AI) in `src/services/digest/`. People switch it on in the app and confirm by email; every issue has a one-click stop link. Nothing is sent on a timer.
+
+Secrets in AI Studio: `DIGEST_ADMIN_EMAIL` (the sign-in email that may test and send) and `DIGEST_POSTAL_ADDRESS` (Lytform LLC's full postal address, printed in every issue). Users are offered it only once `DIGEST_OPEN_TO_USERS` in `digestConfig.ts` is true, which must wait until the privacy policy describes the digest.
+
+To send: Profile > Weekly email > Check this week's batch, then Send. On a Sunday it covers the week ending that day; on other days, the last full week.
 
 ## Status
 
