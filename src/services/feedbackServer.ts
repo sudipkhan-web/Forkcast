@@ -140,3 +140,20 @@ export async function sendAlertEmail(subject: string, text: string): Promise<boo
     return false;
   }
 }
+
+/** Sends one email to a user (weekly digest and its confirmation). Never throws. */
+export async function sendUserEmail(mail: { to: string; subject: string; text: string; html: string; headers?: Record<string, string> }): Promise<boolean> {
+  const { user, pass } = smtpConfig();
+  if (!pass) {
+    console.warn('[DIGEST] No SMTP password configured (App_Password); email not sent.');
+    return false;
+  }
+  try {
+    const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
+    await transport.sendMail({ from: `Kondivore <${user}>`, ...mail });
+    return true;
+  } catch (err: any) {
+    console.error('[DIGEST] Email failed:', err?.message || err);
+    return false;
+  }
+}
