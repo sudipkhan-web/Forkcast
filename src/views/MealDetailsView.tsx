@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform } from 'motion/react';
 import { ChevronLeft, Clock, RefreshCw, ShoppingCart, Check, CalendarDays, ChefHat, Flame } from 'lucide-react';
 import { Meal } from '../data/recipes';
 import { RecipeImage } from '../components/RecipeImage';
+import { AI_TEXT, isAiRecipe } from '../utils/aiLabels';
 import { escapeRegExp } from '../utils/normalizeMeal';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '../styles/designTokens';
 
@@ -69,7 +70,7 @@ export function MealDetailsView({
           className="absolute top-0 left-0 right-0 h-[360px] z-0 transform-gpu"
           style={{ y: imageY, opacity }}
         >
-          <RecipeImage meal={selectedMeal} className="w-full h-full object-cover saturate-[1.15] brightness-95" />
+          <RecipeImage meal={selectedMeal} className="w-full h-full" imgClassName="saturate-[1.15] brightness-95" label={AI_TEXT.imageDetails} labelClassName="top-5 right-4 max-w-[60%]" />
           <div className="absolute inset-0 bg-gradient-to-t from-stone-900/90 via-stone-900/20 to-transparent" />
           <div className="absolute bottom-12 left-6 right-6 text-white">
             <h1 className="text-4xl font-display font-bold tracking-tight leading-tight drop-shadow-lg">{selectedMeal.name}</h1>
@@ -110,15 +111,18 @@ export function MealDetailsView({
         <div className="pt-[320px] relative z-10 pb-6 w-full">
         <div className="bg-[#17181C] p-6 rounded-t-3xl min-h-screen shadow-[0_-8px_30px_rgba(0,0,0,0.2)]">
         <div>
-          <h2 className="text-xs font-display font-bold text-stone-400 uppercase tracking-widest">Chef's Note</h2>
+          <h2 className="text-xs font-display font-bold text-stone-400 uppercase tracking-widest">Why this recipe</h2>
           <p className="mt-3 text-stone-300 bg-stone-900 p-5 rounded-2xl border border-stone-800 leading-relaxed text-[15px]">
             {selectedMeal.reason}
           </p>
+          {isAiRecipe(selectedMeal) && (
+            <p className="mt-3 text-xs text-stone-400">{AI_TEXT.recipeDetails}</p>
+          )}
         </div>
         
         {selectedMeal.calories != null && selectedMeal.carbsGrams != null && selectedMeal.proteinGrams != null && selectedMeal.fatGrams != null && (
           <div className="mt-6">
-            <h2 className="text-xs font-display font-bold text-stone-400 uppercase tracking-widest">Fuel Info</h2>
+            <h2 className="text-xs font-display font-bold text-stone-400 uppercase tracking-widest">Fuel Info <span className="normal-case tracking-normal font-medium">({AI_TEXT.estimate})</span></h2>
             <div className="mt-3 bg-stone-900 p-5 rounded-2xl border border-stone-800">
               <div className="grid grid-cols-4 gap-4 text-center">
                 <div className="flex flex-col">

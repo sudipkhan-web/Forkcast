@@ -2,14 +2,42 @@ import React from 'react';
 import { Mic, MicOff, Volume2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLiveAssistant, LiveTool } from '../hooks/useLiveAssistant';
+import { AI_TEXT } from '../utils/aiLabels';
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '../styles/designTokens';
 
 interface VoiceAssistantUIProps {
+  userId: string;
   tools: LiveTool[];
   systemInstruction: string;
 }
 
-export function VoiceAssistantUI({ tools, systemInstruction }: VoiceAssistantUIProps) {
+export function VoiceAssistantUI({ userId, tools, systemInstruction }: VoiceAssistantUIProps) {
   const { connect, disconnect, isConnected, isSpeaking, voiceError, clearVoiceError } = useLiveAssistant(tools, systemInstruction);
+
+  // Everyone is told they are talking to an AI before their first conversation (remembered per account on this device).
+  const noticeKey = `voiceAiNoticeAccepted_${userId}`;
+  const [showNotice, setShowNotice] = React.useState(false);
+
+  const handleMicTap = () => {
+    if (isConnected) return disconnect();
+    let accepted = false;
+    try { accepted = localStorage.getItem(noticeKey) === '1'; } catch { /* storage blocked: show the notice */ }
+    if (accepted) connect();
+    else setShowNotice(true);
+  };
+
+  const handleStart = () => {
+    try { localStorage.setItem(noticeKey, '1'); } catch { /* storage blocked: the notice shows again next time */ }
+    setShowNotice(false);
+    connect();
+  };
+
+  React.useEffect(() => {
+    if (!showNotice) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowNotice(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showNotice]);
 
   // Hide a voice error after 12 seconds.
   React.useEffect(() => {
@@ -25,6 +53,26 @@ export function VoiceAssistantUI({ tools, systemInstruction }: VoiceAssistantUIP
   }, [disconnect]);
 
   return (
+    <>
+    {showNotice && (
+      <div className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onClick={() => setShowNotice(false)}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="voice-ai-title"
+          aria-describedby="voice-ai-body"
+          onClick={e => e.stopPropagation()}
+          className="w-full max-w-sm bg-stone-900 border border-stone-800 rounded-3xl p-6 shadow-2xl"
+        >
+          <h2 id="voice-ai-title" className="text-xl font-display font-bold text-white">{AI_TEXT.voiceTitle}</h2>
+          <p id="voice-ai-body" className="mt-3 text-sm text-stone-300 leading-relaxed">{AI_TEXT.voiceBody}</p>
+          <div className="mt-6 flex gap-3">
+            <button onClick={() => setShowNotice(false)} className={`${SECONDARY_BUTTON} flex-1 py-3 text-sm`}>{AI_TEXT.voiceCancel}</button>
+            <button autoFocus onClick={handleStart} className={`${PRIMARY_BUTTON} flex-1 py-3 text-sm`}>{AI_TEXT.voiceStart}</button>
+          </div>
+        </div>
+      </div>
+    )}
     <div className="fixed bottom-24 right-6 z-50">
       {voiceError && !isConnected && (
         <div
@@ -35,11 +83,17 @@ export function VoiceAssistantUI({ tools, systemInstruction }: VoiceAssistantUIP
           {voiceError}
         </div>
       )}
+      {isConnected && (
+        <div role="status" className="absolute right-16 top-1/2 -translate-y-1/2 whitespace-nowrap bg-stone-900 border border-stone-700 text-white text-xs font-medium rounded-full px-3 py-1.5 shadow-xl">
+          {isSpeaking ? AI_TEXT.voiceSpeaking : AI_TEXT.voiceListening}
+        </div>
+      )}
       <motion.button
+        aria-label={isConnected ? AI_TEXT.voiceStop : AI_TEXT.voiceButton}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
-        onClick={isConnected ? disconnect : connect}
-        className={`w-14 h-14 rounded-full flex items-center justify-center shadow-2xl transition-all ${
+        onClick={handleMicTap}
+        className={`relative w-14 h-14 rounded-full flex items-center justify-center shadow-2xl transition-all ${
           isConnected 
             ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/30' 
             : 'bg-stone-900 hover:bg-stone-800 text-white shadow-stone-900/30'
@@ -81,7 +135,9 @@ export function VoiceAssistantUI({ tools, systemInstruction }: VoiceAssistantUIP
             </motion.div>
           )}
         </AnimatePresence>
+        <span aria-hidden="true" className="absolute -top-1 -left-1 bg-[#FC5200] text-white text-[10px] font-bold leading-none rounded-full px-1.5 py-1">AI</span>
       </motion.button>
     </div>
+    </>
   );
 }

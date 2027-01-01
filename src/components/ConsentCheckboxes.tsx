@@ -1,5 +1,6 @@
 import React from 'react';
 import { BRAND } from '../brand';
+import { AI_TEXT } from '../utils/aiLabels';
 import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '../constants';
 
 /**
@@ -39,6 +40,7 @@ const linkClass = 'text-[#FC5200] underline';
 export function ConsentCheckboxes({ ageConfirmed, healthConsent, onAgeChange, onHealthChange }: Props) {
   return (
     <div className="flex flex-col gap-3 text-left">
+      <p className="text-stone-300 text-sm">{AI_TEXT.signUp}</p>
       <label className="flex items-start gap-3 text-stone-300 text-sm cursor-pointer">
         <input
           type="checkbox"

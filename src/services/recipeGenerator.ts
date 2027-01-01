@@ -142,6 +142,7 @@ export const generateRecipes = async (
       ...r,
       // Built-in recipes the server falls back to ("curated-...") were not made for anyone's condition.
       ...(generatedFor.length > 0 && !String(r.id || '').startsWith('curated-') ? { generatedFor } : {}),
+      aiGenerated: !String(r.id || '').startsWith('curated-'),
       id: r.id || crypto.randomUUID(),
       timeMinutes: typeof r.timeMinutes === 'number' ? r.timeMinutes : parseInt(r.timeMinutes) || 30,
       difficulty: typeof r.difficulty === 'string' ? r.difficulty : 'Intermediate',
@@ -179,7 +180,8 @@ export const generateRecipes = async (
         steps: ["Boil quinoa", "Chop veggies", "Mix and serve"],
         tags: ["Healthy", "Vegetarian", "Quick"],
         mealType: "Lunch",
-        image: "https://image.pollinations.ai/prompt/Professional%20food%20photography%20of%20Quick%20Quinoa%20Salad%20Mediterranean?width=800&height=800&nologo=true"
+        image: "",
+        aiGenerated: false
       } as Meal,
       {
         id: crypto.randomUUID(),
@@ -202,7 +204,8 @@ export const generateRecipes = async (
         steps: ["Toast bread", "Mash avocado", "Fry egg", "Assemble"],
         tags: ["Breakfast", "High Protein", "Quick"],
         mealType: "Breakfast",
-        image: "https://image.pollinations.ai/prompt/Professional%20food%20photography%20of%20Avocado%20Toast%20with%20Egg?width=800&height=800&nologo=true"
+        image: "",
+        aiGenerated: false
       } as Meal
     ], constraints);
   }

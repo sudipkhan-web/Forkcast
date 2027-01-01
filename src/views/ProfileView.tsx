@@ -1642,7 +1642,7 @@ export function ProfileView({
                        await setDoc(doc(db, 'recipes', meal.id), {
                          ...meal,
                          uid: auth.currentUser?.uid,
-                         image: url
+                         image: url ?? ''
                        }, { merge: true });
                     }
                     alert('Pre-population complete!');

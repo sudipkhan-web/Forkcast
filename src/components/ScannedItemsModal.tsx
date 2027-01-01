@@ -1,3 +1,4 @@
+import { AI_TEXT } from '../utils/aiLabels';
 import React, { useState } from 'react';
 import { CARD, ICON_BUTTON, PRIMARY_BUTTON } from '../styles/designTokens';
 import { motion, AnimatePresence } from 'motion/react';
@@ -81,7 +82,7 @@ export function ScannedItemsModal({ isOpen, onClose, scannedItems, onConfirm }: 
             <div className="px-6 py-4 border-b border-stone-800 flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-xl font-display font-bold text-white">Review Items</h2>
-                <p className="text-xs text-stone-500 mt-1">These were found in your scan.</p>
+                <p className="text-xs text-stone-500 mt-1">{AI_TEXT.scan}</p>
               </div>
               <button 
                 onClick={onClose}

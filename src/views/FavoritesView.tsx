@@ -8,6 +8,7 @@ import { auth, db } from '../firebase';
 import { doc, deleteDoc } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../firebaseUtils';
 import { RecipeImage } from '../components/RecipeImage';
+import { AI_TEXT, isAiRecipe } from '../utils/aiLabels';
 import { trackBehavior, TrackingAction } from '../services/behaviorTracking';
 
 interface FavoritesViewProps {
@@ -90,11 +91,11 @@ export function FavoritesView({
                 >
                   <XCircle className="w-5 h-5" />
                 </button>
-                <RecipeImage meal={meal} className="w-full h-32 object-cover saturate-110 brightness-95" />
+                <RecipeImage meal={meal} className="w-full h-32" imgClassName="saturate-110 brightness-95" />
                 <div className="p-3">
                   <h3 className="font-display font-bold text-white text-sm line-clamp-2">{meal.name}</h3>
                   <p className="text-xs text-stone-500 mt-1 flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> {meal.time}
+                    <Clock className="w-3 h-3" /> {meal.time}{isAiRecipe(meal) && <span className="text-[#FC5200] font-medium">&middot; {AI_TEXT.recipe}</span>}
                   </p>
                 </div>
               </div>

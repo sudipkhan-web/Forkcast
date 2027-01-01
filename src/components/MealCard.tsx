@@ -5,6 +5,7 @@ import { Meal } from '../data/recipes';
 import { CARD, PRIMARY_BUTTON } from '../styles/designTokens';
 import { Substitution } from '../services/recommendationEngine';
 import { RecipeImage } from './RecipeImage';
+import { AI_TEXT, isAiRecipe } from '../utils/aiLabels';
 
 interface MealCardProps {
   meal: Meal;
@@ -71,7 +72,7 @@ export function MealCard({
         className={`${CARD} relative flex flex-col cursor-pointer touch-pan-y overflow-hidden`}
       >
         <div className="relative h-64 w-full shrink-0">
-          <RecipeImage meal={meal} className="w-full h-full object-cover saturate-110 brightness-95" />
+          <RecipeImage meal={meal} className="w-full h-full" imgClassName="saturate-110 brightness-95" labelClassName="bottom-3 right-4" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#17181C]/90 via-[#17181C]/40 to-transparent" />
           {meal.isVariation && (
             <div className="absolute top-4 left-4 right-4 flex justify-between items-start pointer-events-none">
@@ -92,11 +93,14 @@ export function MealCard({
         </div>
         
         <div className="p-6 flex flex-col gap-4">
+          {isAiRecipe(meal) && (
+            <span className="self-start -mb-2 text-[10px] font-bold text-[#FC5200] uppercase tracking-wider bg-[#FC5200]/15 px-2 py-0.5 rounded">{AI_TEXT.recipe}</span>
+          )}
           <h3 className="text-3xl font-display font-bold text-white leading-tight tracking-tight">{meal.name}</h3>
           
           {meal.calories != null && meal.carbsGrams != null && meal.proteinGrams != null && meal.fatGrams != null && (
             <div className="text-xs font-mono text-stone-400 font-medium tracking-wide">
-              {meal.calories} kcal &middot; {meal.carbsGrams}c &middot; {meal.proteinGrams}p &middot; {meal.fatGrams}f
+              {meal.calories} kcal &middot; {meal.carbsGrams}c &middot; {meal.proteinGrams}p &middot; {meal.fatGrams}f &middot; {AI_TEXT.estimate}
             </div>
           )}
           
