@@ -97,7 +97,8 @@ export function PlanView({
         const index = meals.findIndex((m: any) => 
           m.name === mealToRemove.name && 
           m.calories === mealToRemove.calories && 
-          m.mealType === mealToRemove.mealType
+          m.mealType === mealToRemove.mealType &&
+          m.loggedAt === mealToRemove.loggedAt
         );
         if (index > -1) {
           meals.splice(index, 1);

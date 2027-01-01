@@ -1,7 +1,7 @@
 import { Toaster } from 'react-hot-toast';
 import { normalizeMeal } from './utils/normalizeMeal';
 import { useToast } from './components/Toast';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform, useAnimation } from 'motion/react';
 import { TrendingUp, Clock, Heart, RefreshCw, ChevronLeft, Check, ShoppingCart, Package, Plus, Minus, Trash2, Brain, User, X, Camera, Receipt, Scan, Sparkles, Compass, Home, Utensils, Archive, ClipboardList, ChefHat, Carrot, Refrigerator, ListTodo, Users, Leaf, Ban, Flame, UsersRound, Calendar, CalendarDays, PlusCircle, Store, Share, Copy, Link, Mail, LogIn, BookOpen, Target, MessageSquare } from 'lucide-react';
 import { auth, db } from './firebase';
@@ -15,6 +15,7 @@ import { checkMeal, filterSafeMeals, hasDietLimits, isIngredientSafe, isMealSafe
 import { getOrGenerateRecipeImage } from './services/imageGenerator';
 import { getNextDays, getAdjustedIngredients, calculateConfidence, getPrimaryPerson } from './utils/mealUtils';
 import { getTodayMacros } from './utils/progressUtils';
+import { getEatenMeals } from './utils/eatenMeals';
 import { MealCard } from './components/MealCard';
 import { TasteLearningScreen } from './components/TasteLearningScreen';
 import { useShoppingList } from './hooks/useShoppingList';
@@ -352,27 +353,6 @@ function MainApp() {
       const group = groups.find(g => g.id === selectedGroupId) || groups[0];
       const groupName = group ? group.name : 'Just Me';
       trackBehavior(TrackingAction.SELECTED_RECIPE, meal.id, meal.name, undefined, meal.tags, selectedGroupId, groupName);
-
-      if (userId) {
-        const todayStr = new Date().toISOString().split('T')[0];
-        try {
-          const docRef = doc(db, 'users', userId, 'trainingLog', todayStr);
-          await setDoc(docRef, {
-            acceptedMeals: arrayUnion({
-              recipeId: meal.id,
-              name: meal.name,
-              calories: meal.calories || 0,
-              carbsGrams: meal.carbsGrams || 0,
-              proteinGrams: meal.proteinGrams || 0,
-              fatGrams: meal.fatGrams || 0,
-              mealType: meal.mealType || 'Snack',
-              loggedAt: new Date().toISOString()
-            })
-          }, { merge: true });
-        } catch (error) {
-          console.error("Error logging selected recipe:", error);
-        }
-      }
     }
     setSelectedMeal(meal ? normalizeMeal(meal) : null);
   };
@@ -442,6 +422,11 @@ function MainApp() {
     await moveItemsToPantry([item]);
   };
 
+  const inventoryRef = useRef(inventory);
+  inventoryRef.current = inventory;
+  const shoppingListRef = useRef(shoppingList);
+  shoppingListRef.current = shoppingList;
+
   const moveItemsToPantry = async (itemsToMove: ShoppingItem[]) => {
     if (!userId) return;
 
@@ -479,44 +464,45 @@ function MainApp() {
     const newLogs: PantryLog[] = [];
     const itemsToInventory: InventoryItem[] = [];
 
-    // We do all calculations locally first to avoid stale state issues and ensure we have the data for Firestore writes
-    setInventory(prev => {
-      const next = [...prev];
-      itemsToMove.forEach(item => {
-        const existingIndex = next.findIndex(i => i.name.toLowerCase() === item.name.toLowerCase());
-        if (existingIndex >= 0) {
-          next[existingIndex] = {
-            ...next[existingIndex],
-            quantity: next[existingIndex].quantity + item.quantity
-          };
-          itemsToInventory.push(next[existingIndex]);
-        } else {
-          const normalizedName = item.name.toLowerCase();
-          const rule = resolvedRules[normalizedName] || { location: 'pantry', category: 'Other' };
-          const newItem: InventoryItem = {
-            id: Date.now().toString() + Math.random(),
-            name: item.name,
-            quantity: item.quantity,
-            location: rule.location as 'fridge' | 'pantry',
-            category: rule.category,
-            expiresAt: estimateExpirationDate(rule.category, rule.location)
-          };
-          next.push(newItem);
-          itemsToInventory.push(newItem);
-        }
-
-        newLogs.push({
+    // Worked out here, not inside setInventory: React may run that later, after the saves below have
+    // already looped over empty lists. The refs hold the latest lists, since classifying takes a while.
+    const next = [...inventoryRef.current];
+    itemsToMove.forEach(item => {
+      const existingIndex = next.findIndex(i => i.name.toLowerCase() === item.name.toLowerCase());
+      if (existingIndex >= 0) {
+        next[existingIndex] = {
+          ...next[existingIndex],
+          quantity: next[existingIndex].quantity + item.quantity
+        };
+        itemsToInventory.push(next[existingIndex]);
+      } else {
+        const normalizedName = item.name.toLowerCase();
+        const rule = resolvedRules[normalizedName] || { location: 'pantry', category: 'Other' };
+        const newItem: InventoryItem = {
           id: Date.now().toString() + Math.random(),
-          itemName: item.name,
-          action: 'add',
-          quantityChange: item.quantity,
-          timestamp: now,
-          reason: 'Purchased from shopping list',
-          uid: userId
-        });
+          name: item.name,
+          quantity: item.quantity,
+          location: rule.location as 'fridge' | 'pantry',
+          category: rule.category,
+          expiresAt: estimateExpirationDate(rule.category, rule.location)
+        };
+        next.push(newItem);
+        itemsToInventory.push(newItem);
+      }
+
+      newLogs.push({
+        id: Date.now().toString() + Math.random(),
+        itemName: item.name,
+        action: 'add',
+        quantityChange: item.quantity,
+        timestamp: now,
+        reason: 'Purchased from shopping list',
+        uid: userId
       });
-      return next;
     });
+    setInventory(next);
+
+    const savedShoppingList = shoppingListRef.current;
 
     // Update other states
     setShoppingList(prev => prev.filter(item => !itemsToMove.some(c => c.name.toLowerCase() === item.name.toLowerCase())));
@@ -530,9 +516,7 @@ function MainApp() {
       for (const item of itemsToMove) {
         // We delete from shopping list by name matches to ensure generated and manual items are both covered
         // Note: in a more complex app we might want to be more specific, but this fits current logic
-        const syncedShoppingList: ShoppingItem[] = [];
-        setShoppingList(prev => { syncedShoppingList.push(...prev); return prev; });
-        const itemsToRemove = syncedShoppingList.filter(s => s.name.toLowerCase() === item.name.toLowerCase());
+        const itemsToRemove = savedShoppingList.filter(s => s.name.toLowerCase() === item.name.toLowerCase());
         for (const tr of itemsToRemove) {
           await deleteDoc(doc(db, `users/${userId}/shoppingList`, tr.id));
         }
@@ -553,40 +537,40 @@ function MainApp() {
     const itemsToInventory: InventoryItem[] = [];
     const itemsToDelete: string[] = [];
 
-    setInventory(prev => {
-      const next = [...prev];
-      meal.ingredients.forEach(ing => {
-        const sub = substitutions.find(s => s.original === ing.name);
-        const isAccepted = sub && acceptedSubs.includes(sub.original);
-        const targetName = isAccepted ? sub.substitute : ing.name;
+    // Worked out here, not inside setInventory: React may run that later, after the saves below have
+    // already looped over empty lists, and then nothing is taken off the saved pantry.
+    const next = [...inventoryRef.current];
+    meal.ingredients.forEach(ing => {
+      const sub = substitutions.find(s => s.original === ing.name);
+      const isAccepted = sub && acceptedSubs.includes(sub.original);
+      const targetName = isAccepted ? sub.substitute : ing.name;
 
-        const existingIndex = next.findIndex(i => i.name.toLowerCase() === targetName.toLowerCase());
-        if (existingIndex >= 0) {
-          const currentQty = next[existingIndex].quantity;
-          if (currentQty <= 1) {
-            itemsToDelete.push(next[existingIndex].id);
-            next.splice(existingIndex, 1);
-          } else {
-            next[existingIndex] = {
-              ...next[existingIndex],
-              quantity: currentQty - 1
-            };
-            itemsToInventory.push(next[existingIndex]);
-          }
-
-          newLogs.push({
-            id: Date.now().toString() + Math.random(),
-            itemName: targetName,
-            action: 'consume',
-            quantityChange: -1,
-            timestamp: now,
-            reason: `Cooked ${meal.name}`,
-            uid: userId
-          });
+      const existingIndex = next.findIndex(i => i.name.toLowerCase() === targetName.toLowerCase());
+      if (existingIndex >= 0) {
+        const currentQty = next[existingIndex].quantity;
+        if (currentQty <= 1) {
+          itemsToDelete.push(next[existingIndex].id);
+          next.splice(existingIndex, 1);
+        } else {
+          next[existingIndex] = {
+            ...next[existingIndex],
+            quantity: currentQty - 1
+          };
+          itemsToInventory.push(next[existingIndex]);
         }
-      });
-      return next;
+
+        newLogs.push({
+          id: Date.now().toString() + Math.random(),
+          itemName: targetName,
+          action: 'consume',
+          quantityChange: -1,
+          timestamp: now,
+          reason: `Cooked ${meal.name}`,
+          uid: userId
+        });
+      }
     });
+    setInventory(next);
 
     setPantryLogs(prev => [...newLogs, ...prev]);
 
@@ -615,6 +599,21 @@ function MainApp() {
         await setDoc(doc(db, `users/${userId}/pantryLogs`, log.id), log);
       }
       await setDoc(doc(db, `users/${userId}/plannedMeals`, newCookedMeal.id), newCookedMeal, { merge: true });
+      // Cooking counts as eating (opening a recipe does not).
+      await setDoc(doc(db, `users/${userId}/trainingLog`, now.slice(0, 10)), {
+        acceptedMeals: arrayUnion({
+          recipeId: meal.id,
+          name: meal.name,
+          calories: meal.calories || 0,
+          carbsGrams: meal.carbsGrams || 0,
+          proteinGrams: meal.proteinGrams || 0,
+          fatGrams: meal.fatGrams || 0,
+          mealType: meal.mealType || newCookedMeal.mealType,
+          source: 'cooked',
+          loggedAt: now
+        })
+      }, { merge: true });
+      showToast(`${meal.name} added to today's meals.`, 'success');
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, `users/${userId}/inventory`, showToast);
     }
@@ -746,7 +745,7 @@ function MainApp() {
               const docSnap = await getDoc(logRef);
               if (docSnap.exists()) {
                 trainingDayType = docSnap.data().dayType || undefined;
-                acceptedMeals = docSnap.data().acceptedMeals || [];
+                acceptedMeals = getEatenMeals(docSnap.data().acceptedMeals, today, plannedMeals);
               }
             } catch (e) {
               console.error("Error fetching training day type:", e);
@@ -840,7 +839,7 @@ function MainApp() {
               const docSnap = await getDoc(logRef);
               if (docSnap.exists()) {
                 trainingDayType = docSnap.data().dayType || undefined;
-                acceptedMeals = docSnap.data().acceptedMeals || [];
+                acceptedMeals = getEatenMeals(docSnap.data().acceptedMeals, today, plannedMeals);
               }
             } catch (e) {
               console.error("Error fetching training day type:", e);
