@@ -5,6 +5,7 @@ import { Star, CalendarDays, ClipboardList, Check, Minus, Plus, Clock, Trash2, P
 import { Meal } from '../data/recipes';
 import { useShoppingList } from '../hooks/useShoppingList';
 import { generateSmartStaples } from '../services/recipeGenerator';
+import { AI_TEXT } from '../utils/aiLabels';
 import { DietConstraints, isIngredientSafe } from '../utils/dietSafety';
 import { InventoryItem, PersonProfile, UserProfile } from '../types';
 import { NotificationBell } from '../components/NotificationBell';
@@ -387,6 +388,7 @@ export function ShopView({
               <h3 className="text-lg font-display font-bold text-white flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-400" />
                 Suggest Staples
+                <span className="text-xs font-sans font-normal text-stone-400">{AI_TEXT.staples}</span>
               </h3>
               <button onClick={() => setIsStaplesModalOpen(false)} className="text-stone-500 hover:text-white">
                 <Minus className="w-5 h-5 rotate-45" />

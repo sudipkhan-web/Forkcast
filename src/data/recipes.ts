@@ -24,6 +24,8 @@ export type Meal = {
   fuelingNote?: string;
   /** Diets and conditions this recipe was generated for that ingredients alone cannot prove (see dietSafety). Never saved to shared recipes. */
   generatedFor?: string[];
+  /** Whether AI wrote this recipe. Missing on recipes saved before 2027 (see isAiRecipe). */
+  aiGenerated?: boolean;
   isVariation?: boolean;
   baseId?: string;
   dynamicReason?: string;
@@ -31,7 +33,7 @@ export type Meal = {
 
 export const ALL_MEALS: Meal[] = [
   { 
-    id: '1', name: 'Garlic Butter Pasta', image: 'https://image.pollinations.ai/prompt/professional%20food%20photo%20of%20creamy%20garlic%20butter%20pasta%2C%20garnish%20with%20parsley%2C%20high%20quality%2C%20studio%20lighting?width=800&height=800&nologo=true', time: '15 min', timeMinutes: 15, difficulty: 'Beginner', cuisine: 'Italian', reason: 'Uses ingredients you already have', mealType: 'Dinner', details: 'A quick and easy pasta dish with garlic, butter, and parmesan.',
+    id: '1', name: 'Garlic Butter Pasta', image: '', time: '15 min', timeMinutes: 15, difficulty: 'Beginner', cuisine: 'Italian', reason: 'Uses ingredients you already have', mealType: 'Dinner', details: 'A quick and easy pasta dish with garlic, butter, and parmesan.',
     ingredients: [
       { name: 'Pasta', amount: '200g' },
       { name: 'Garlic', amount: '3 cloves' },
@@ -50,7 +52,7 @@ export const ALL_MEALS: Meal[] = [
     tags: ['pasta', 'garlic', 'quick', 'vegetarian']
   },
   { 
-    id: '2', name: 'Chicken Stir Fry', image: 'https://image.pollinations.ai/prompt/professional%20food%20photo%20of%20chicken%20and%20broccoli%20stir%20fry%20in%20a%20wok%2C%20soy%20sauce%2C%20high%20quality%2C%20studio%20lighting?width=800&height=800&nologo=true', time: '25 min', timeMinutes: 25, difficulty: 'Beginner', cuisine: 'Asian', reason: 'Quick option for tonight', mealType: 'Dinner', details: 'Healthy chicken breast with broccoli and soy sauce.',
+    id: '2', name: 'Chicken Stir Fry', image: '', time: '25 min', timeMinutes: 25, difficulty: 'Beginner', cuisine: 'Asian', reason: 'Quick option for tonight', mealType: 'Dinner', details: 'Healthy chicken breast with broccoli and soy sauce.',
     ingredients: [
       { name: 'Chicken Breast', amount: '2' },
       { name: 'Broccoli', amount: '1 head' },

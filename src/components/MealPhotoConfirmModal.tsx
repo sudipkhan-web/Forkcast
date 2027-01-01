@@ -5,6 +5,7 @@ import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON, PILL } from '../styles/designTo
 import { Meal } from '../data/recipes';
 import { estimateMealFromName } from '../services/mealPhotoAnalyzer';
 import { Loader2 } from 'lucide-react';
+import { AI_TEXT } from '../utils/aiLabels';
 
 interface MealPhotoConfirmModalProps {
   isOpen: boolean;
@@ -47,6 +48,9 @@ export function MealPhotoConfirmModal({ isOpen, initialData, initialDate, onConf
   const [isEstimating, setIsEstimating] = useState(false);
   const [confidenceNote, setConfidenceNote] = useState<'high' | 'medium' | 'low' | null>(initialData?.confidence || null);
 
+  /** The numbers shown came from AI (photo, name estimate or a recipe), not from the user. */
+  const [isAiEstimate, setIsAiEstimate] = useState(false);
+
   useEffect(() => {
     if (name.trim().length > 0 && showSuggestions) {
       const timer = setTimeout(() => {
@@ -65,6 +69,7 @@ export function MealPhotoConfirmModal({ isOpen, initialData, initialDate, onConf
   
   useEffect(() => {
     if (isOpen) {
+      setIsAiEstimate(!!initialData);
       if (initialData) {
         setName(initialData.name || '');
         setCalories(initialData.calories ?? '');
@@ -183,7 +188,10 @@ export function MealPhotoConfirmModal({ isOpen, initialData, initialDate, onConf
                             className="px-3 py-2 text-sm text-stone-300 hover:bg-stone-800 cursor-pointer border-b border-stone-800/50 last:border-0"
                             onClick={() => {
                               setName(meal.name);
-                              if (meal.calories !== undefined) setCalories(meal.calories);
+                              if (meal.calories !== undefined) {
+                                setCalories(meal.calories);
+                                setIsAiEstimate(true);
+                              }
                               if (meal.carbsGrams !== undefined) setCarbsGrams(meal.carbsGrams);
                               if (meal.proteinGrams !== undefined) setProteinGrams(meal.proteinGrams);
                               if (meal.fatGrams !== undefined) setFatGrams(meal.fatGrams);
@@ -216,6 +224,7 @@ export function MealPhotoConfirmModal({ isOpen, initialData, initialDate, onConf
                           setProteinGrams(result.proteinGrams);
                           setFatGrams(result.fatGrams);
                           setConfidenceNote(result.confidence);
+                          setIsAiEstimate(true);
                         }
                       } catch (err) {
                         console.error(err);
@@ -230,6 +239,8 @@ export function MealPhotoConfirmModal({ isOpen, initialData, initialDate, onConf
                   </button>
                 )}
               </div>
+
+              {isAiEstimate && <p className="text-xs text-stone-400">{AI_TEXT.estimateEdit}</p>}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>

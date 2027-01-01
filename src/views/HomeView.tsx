@@ -235,8 +235,7 @@ export function HomeView({
       const mapped = newMeals.map((m, idx) => ({
         ...m,
         id: `ai-manual-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
-        dynamicReason: 'Freshly generated for you!',
-        groupReason: 'AI Recommended'
+        dynamicReason: 'Freshly generated for you!'
       }));
       
       if (replace) {

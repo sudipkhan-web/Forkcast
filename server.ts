@@ -262,13 +262,11 @@ async function startServer() {
       if (base64Data) {
         return res.json({ base64: base64Data });
       }
-      const fallbackPrompt = `Professional food photography of ${recipeName}. ${cuisine ? cuisine + ' cuisine. ' : ''}High quality, appetizing, delicious.`;
-      const fallbackUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(fallbackPrompt)}?width=800&height=800&nologo=true`;
-      res.json({ base64: null, fallbackUrl });
+      // No picture: the app shows a plain placeholder.
+      res.json({ base64: null });
     } catch (error: any) {
-      const fallbackPrompt = `Professional food photography of ${req.body?.recipeName || 'delicious meal'}. ${req.body?.cuisine ? req.body.cuisine + ' cuisine. ' : ''}High quality, appetizing, delicious.`;
-      const fallbackUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(fallbackPrompt)}?width=800&height=800&nologo=true`;
-      res.json({ base64: null, fallbackUrl });
+      console.warn("[SERVER] Recipe image failed:", error?.message || error);
+      res.json({ base64: null });
     }
   });
 

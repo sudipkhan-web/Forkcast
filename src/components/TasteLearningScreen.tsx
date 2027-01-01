@@ -8,6 +8,7 @@ import { trackBehavior, TrackingAction } from '../services/behaviorTracking';
 import { getExplorationMeals } from '../services/recommendationEngine';
 import { InventoryItem, PersonProfile, UserProfile } from '../types';
 import { RecipeImage } from './RecipeImage';
+import { AI_TEXT, isAiRecipe } from '../utils/aiLabels';
 
 function TasteLearningCard({ meal, onLike, onDislike }: { key?: string, meal: Meal, onLike: () => void, onDislike: () => void }) {
   const x = useMotionValue(0);
@@ -28,12 +29,15 @@ function TasteLearningCard({ meal, onLike, onDislike }: { key?: string, meal: Me
       }}
       className="absolute inset-0 bg-stone-900 rounded-[28px] overflow-hidden shadow-[0_20px_60px_rgb(0,0,0,0.5)] border border-stone-800 origin-bottom cursor-grab active:cursor-grabbing group"
     >
-      <RecipeImage meal={meal} className="w-full h-[65%] object-cover pointer-events-none saturate-110 brightness-95 group-hover:scale-105 transition-transform duration-700" />
+      <RecipeImage meal={meal} className="w-full h-[65%] pointer-events-none" imgClassName="saturate-110 brightness-95 group-hover:scale-105 transition-transform duration-700" labelClassName="bottom-3 right-3" />
       <div className="p-6 h-[35%] flex flex-col justify-start bg-stone-900 pointer-events-none">
         {meal.isVariation && (
           <span className="text-[10px] font-bold text-[#FC5200] uppercase tracking-widest mb-1.5 flex items-center gap-1 shrink-0">
             <RefreshCw className="w-3 h-3" /> Variation
           </span>
+        )}
+        {isAiRecipe(meal) && (
+          <span className="text-[10px] font-bold text-[#FC5200] uppercase tracking-widest mb-1 shrink-0">{AI_TEXT.recipe}</span>
         )}
         <h3 className="text-lg font-display font-bold text-white tracking-tight leading-tight mb-1 line-clamp-2 shrink-0">{meal.name}</h3>
         
@@ -61,6 +65,7 @@ function TasteLearningCard({ meal, onLike, onDislike }: { key?: string, meal: Me
                   {idx < arr.length - 1 && <div className="w-0.5 h-0.5 rounded-full bg-stone-700" />}
                 </React.Fragment>
               ))}
+            <span className="text-[9px] text-stone-400">{AI_TEXT.estimate}</span>
           </div>
         )}
 
