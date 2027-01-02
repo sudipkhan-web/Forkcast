@@ -2,28 +2,12 @@ import { db } from '../firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { InventoryItem } from '../types';
 import { BRAND } from '../brand';
+import { showDeviceNotification } from '../utils/deviceNotification';
 
-// Helper to display a notification locally
+// These reminders never ask for permission themselves; they only show if it was already given.
 function showLocalNotification(title: string, body: string) {
-  if (typeof window === 'undefined' || !('Notification' in window)) return;
-  
-  if (Notification.permission === 'granted') {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.ready.then((reg) => {
-        reg.showNotification(title, {
-          body,
-          icon: '/icon-192.png',
-          badge: '/icon-192.png',
-          tag: title.replace(/\s+/g, '-').toLowerCase()
-        });
-      }).catch(() => {
-        // Fallback to standard window Notification
-        new Notification(title, { body, icon: '/icon-192.png' });
-      });
-    } else {
-      new Notification(title, { body, icon: '/icon-192.png' });
-    }
-  }
+  if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
+  void showDeviceNotification(title, body, title.replace(/\s+/g, '-').toLowerCase());
 }
 
 // Helper to get formatted date string (YYYY-MM-DD)
