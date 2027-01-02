@@ -3,7 +3,6 @@ import { normalizeMeal } from '../utils/normalizeMeal';
 import { DietConstraints, filterSafeMeals, getUncheckableLimits } from '../utils/dietSafety';
 import { db, auth } from '../firebase';
 import { doc, setDoc } from 'firebase/firestore';
-import { getOrGenerateRecipeImage } from "./imageGenerator";
 import { apiFetch } from '../utils/apiFetch';
 
 export const generateSmartStaples = async (
@@ -37,40 +36,24 @@ export const generateSmartStaples = async (
   }
 };
 
-/** Generates images (in batches to avoid rate limits) and saves the shared recipe copies, without blocking the caller. */
-const finishRecipesInBackground = async (recipes: Meal[]): Promise<void> => {
-  try {
-    const CHUNK_SIZE = 4;
-    for (let i = 0; i < recipes.length; i += CHUNK_SIZE) {
-      const chunk = recipes.slice(i, i + CHUNK_SIZE);
-      await Promise.all(chunk.map(async (recipe) => {
-        try {
-          const imageUrl = await getOrGenerateRecipeImage(recipe.id, recipe.name, recipe.cuisine || "", recipe.details || "");
-          if (imageUrl) {
-            recipe.image = imageUrl;
-          }
-        } catch (imgError) {
-          console.error("Failed to pre-generate image for recipe:", recipe.name, imgError);
-        }
-      }));
+/**
+ * Saves the shared recipe copies without blocking the caller. Pictures are NOT made here: each one costs
+ * money, so RecipeImage makes it when the recipe is actually on screen.
+ */
+const saveSharedCopies = async (recipes: Meal[]): Promise<void> => {
+  if (!auth.currentUser) return;
+  for (const recipe of recipes) {
+    if (!recipe.aiGenerated) continue; // built-in recipes are already in the app
+    try {
+      // generatedFor names diets and health conditions: keep it out of the collection all users can read.
+      const { generatedFor, ...shared } = recipe;
+      await setDoc(doc(db, 'recipes', recipe.id), {
+        ...shared,
+        uid: auth.currentUser.uid
+      });
+    } catch (e) {
+      console.error("Failed to save generated recipe to global collection", e);
     }
-
-    if (auth.currentUser) {
-      for (const recipe of recipes) {
-        try {
-          // generatedFor names diets and health conditions: keep it out of the collection all users can read.
-          const { generatedFor, ...shared } = recipe;
-          await setDoc(doc(db, 'recipes', recipe.id), {
-            ...shared,
-            uid: auth.currentUser.uid
-          });
-        } catch (e) {
-          console.error("Failed to save generated recipe to global collection", e);
-        }
-      }
-    }
-  } catch (e) {
-    console.error("Background recipe finishing failed", e);
   }
 };
 
@@ -143,16 +126,15 @@ export const generateRecipes = async (
       // Built-in recipes the server falls back to ("curated-...") were not made for anyone's condition.
       ...(generatedFor.length > 0 && !String(r.id || '').startsWith('curated-') ? { generatedFor } : {}),
       aiGenerated: !String(r.id || '').startsWith('curated-'),
-      id: r.id || crypto.randomUUID(),
+      // The model's own ids can repeat between batches, and pictures are cached by id, so use our own.
+      id: String(r.id || '').startsWith('curated-') ? r.id : `ai-${crypto.randomUUID()}`,
       timeMinutes: typeof r.timeMinutes === 'number' ? r.timeMinutes : parseInt(r.timeMinutes) || 30,
       difficulty: typeof r.difficulty === 'string' ? r.difficulty : 'Intermediate',
       mealType: typeof r.mealType === 'string' && ['Breakfast', 'Lunch', 'Dinner', 'Snack'].includes(r.mealType) ? r.mealType : 'Dinner'
     })), constraints);
 
-    // Return the recipes as soon as the text is ready. Images are generated and the shared copies saved
-    // in the background (RecipeImage shows a placeholder until its image arrives; the in-flight request
-    // is shared with imageGenerator, so nothing is generated twice).
-    void finishRecipesInBackground(recipes);
+    // Return the recipes as soon as the text is ready; the shared copies are saved in the background.
+    void saveSharedCopies(recipes);
 
     return recipes;
   } catch (error) {
