@@ -13,6 +13,7 @@ import { DeleteAccountModal } from '../components/DeleteAccountModal';
 import { WeeklyEmailSettings } from '../components/WeeklyEmail';
 import { NotificationBell } from '../components/NotificationBell';
 import { initNotifications } from '../services/notificationService';
+import { showDeviceNotification } from '../utils/deviceNotification';
 import { suggestFreeTextOptions } from '../services/mealPhotoAnalyzer';
 import { getOrGenerateRecipeImage } from '../services/imageGenerator';
 import { apiFetch } from '../utils/apiFetch';
@@ -500,24 +501,8 @@ export function ProfileView({
                       onClick={async () => {
                         const msg = `This is a test notification from ${BRAND.name}! Your notifications are now properly configured.`;
                         
-                        // 1. Browser push
-                        try {
-                          const hasNotification = typeof window !== 'undefined' && 'Notification' in window;
-                          if (hasNotification) {
-                            if (Notification.permission === 'granted') {
-                              new Notification(`${BRAND.name} Test`, { body: msg });
-                            } else {
-                              const perm = await Notification.requestPermission();
-                              if (perm === 'granted') {
-                                new Notification(`${BRAND.name} Test`, { body: msg });
-                              }
-                            }
-                          } else {
-                            console.warn("Notifications are not supported in this environment.");
-                          }
-                        } catch (e) {
-                          console.warn("Safe browser notification trigger failed:", e);
-                        }
+                        // 1. Device notification
+                        void showDeviceNotification(`${BRAND.name} Test`, msg);
 
                         // 2. Firestore sync
                         if (userId) {

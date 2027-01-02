@@ -47,6 +47,7 @@ import { Type } from '@google/genai/web';
 import { DIETARY_OPTIONS, CUISINE_OPTIONS, SKILL_OPTIONS } from './constants';
 import { estimateExpirationDate } from './utils/expiration';
 import { checkNotifications } from './services/notificationService';
+import { showDeviceNotification } from './utils/deviceNotification';
 import { apiFetch } from './utils/apiFetch';
 import { BRAND } from './brand';
 
@@ -367,16 +368,9 @@ function MainApp() {
     const checkAndNotify = async () => {
       const msg = checkNotifications(profile, inventory, plannedMeals, combinedShoppingList);
       if (msg) {
-        // 1. Send browser notification if permitted
-        if (Notification.permission === 'granted') {
-          new Notification(BRAND.name, { body: msg });
-        } else if (Notification.permission === 'default') {
-          // Request permission if not yet asked
-          const permission = await Notification.requestPermission();
-          if (permission === 'granted') {
-            new Notification(BRAND.name, { body: msg });
-          }
-        }
+        // 1. Send a device notification if permitted. Not awaited, so an unanswered permission
+        // prompt cannot hold back the in-app reminder below.
+        void showDeviceNotification(BRAND.name, msg, 'daily-reminder');
 
         // 2. Save to Firestore so it shows up in the NotificationBell
         const notificationId = Date.now().toString() + Math.random().toString(36).substring(2, 6);
