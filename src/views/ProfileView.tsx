@@ -1583,7 +1583,7 @@ export function ProfileView({
   </div>
             <section className="pt-4 border-t border-stone-800 mt-8">
               <button
-                onClick={() => setActiveTab('learning')}
+                onClick={() => setActiveTab('refine')}
                 className="w-full py-3.5 rounded-2xl text-lg font-semibold transition-all active:scale-[0.98] bg-[#FC5200] text-white hover:bg-[#FC5200] flex items-center justify-center gap-2 shadow-lg shadow-[#FC5200]/20"
               >
                 Refine My Palate
