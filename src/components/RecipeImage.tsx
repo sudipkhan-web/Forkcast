@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Utensils } from 'lucide-react';
 import { Meal } from '../data/recipes';
 import { getOrGenerateRecipeImage } from '../services/imageGenerator';
@@ -22,8 +22,27 @@ export const RecipeImage: React.FC<RecipeImageProps> = ({
 }) => {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const placeholderRef = useRef<HTMLDivElement>(null);
+  const [isOnScreen, setIsOnScreen] = useState(false);
+
+  // Making a picture costs money, so wait until the card is on screen or about to be.
+  useEffect(() => {
+    const el = placeholderRef.current;
+    if (isOnScreen || !el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setIsOnScreen(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => { if (entries.some(e => e.isIntersecting)) setIsOnScreen(true); },
+      { rootMargin: '200px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isOnScreen]);
 
   useEffect(() => {
+    if (!isOnScreen) return;
     let isMounted = true;
     setIsLoading(true);
     setImageUrl(null);
@@ -45,11 +64,12 @@ export const RecipeImage: React.FC<RecipeImageProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [meal.id, meal.name, meal.cuisine, meal.details]);
+  }, [isOnScreen, meal.id, meal.name, meal.cuisine, meal.details]);
 
   if (!imageUrl) {
     return (
       <div
+        ref={placeholderRef}
         role="img"
         aria-label={isLoading ? `Loading picture of ${meal.name}` : `No picture of ${meal.name}`}
         className={`bg-stone-800 flex items-center justify-center text-stone-500 ${isLoading ? 'animate-pulse' : ''} ${className}`}

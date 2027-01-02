@@ -232,9 +232,8 @@ export function HomeView({
     const newMeals = await generateRecipes(12, liked, disliked, dietary, dislikedIngredients, favoriteCuisines, goals, seenNames, favorites, inventoryNames, healthConditions, mealTypeFilter === 'All' ? undefined : mealTypeFilter, currentDayType || undefined, primaryPerson?.weightKg, effectiveCarbs, effectiveProtein, effectiveFat);
     
     if (newMeals.length > 0) {
-      const mapped = newMeals.map((m, idx) => ({
-        ...m,
-        id: `ai-manual-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
+      const mapped = newMeals.map(m => ({
+        ...m, // keeps its id: the picture is cached under it, so a new id would mean paying for it again
         dynamicReason: 'Freshly generated for you!'
       }));
       

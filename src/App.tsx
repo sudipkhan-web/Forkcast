@@ -12,7 +12,6 @@ import { RecipeIngredient, Meal, ALL_MEALS } from './data/recipes';
 import { generateRecipes } from './services/recipeGenerator';
 import { getTopMeals, generateDynamicReason, generateGroupReason, hasIngredient, getSmartSubstitutions, getExpiringIngredients, getActiveConstraints, resolveMemberIds, Substitution } from './services/recommendationEngine';
 import { checkMeal, filterSafeMeals, hasDietLimits, isIngredientSafe, isMealSafe } from './utils/dietSafety';
-import { getOrGenerateRecipeImage } from './services/imageGenerator';
 import { getNextDays, getAdjustedIngredients, calculateConfidence, getPrimaryPerson } from './utils/mealUtils';
 import { getTodayMacros } from './utils/progressUtils';
 import { getEatenMeals } from './utils/eatenMeals';
@@ -58,7 +57,6 @@ const appendNew = <T extends Meal>(queue: T[], additions: T[]): T[] => {
   return Array.from(byId.values()).slice(0, 20);
 };
 
-const preloadedImageUrls = new Set<string>();
 window.isGeneratingBg = false;
 window.bgGenerationCount = 0;
 
@@ -297,24 +295,6 @@ function MainApp() {
       return () => clearTimeout(timer);
     }
   }, [suggestions, userId, hasLoadedSuggestions]);
-
-  // Preload images for the next few suggestions only to avoid overwhelming the network
-  useEffect(() => {
-    suggestions.slice(0, 3).forEach(async (meal) => {
-      const cacheKey = `img_gen_${meal.id}`;
-      if (!preloadedImageUrls.has(cacheKey)) {
-        preloadedImageUrls.add(cacheKey);
-        try {
-          const url = await getOrGenerateRecipeImage(meal.id, meal.name, meal.cuisine, meal.details);
-          if (!url) return;
-          const img = new Image();
-          img.src = url;
-        } catch (e) {
-          // ignore
-        }
-      }
-    });
-  }, [suggestions]);
 
   const [seenMealIds, setSeenMealIds] = useState<string[]>([]);
   const [seenRefineMealIds, setSeenRefineMealIds] = useState<string[]>([]);
@@ -835,7 +815,8 @@ function MainApp() {
         return;
       }
 
-      if (refineSuggestions.filter(m => !m.isVariation).length < 8 && !window.isGeneratingBg) {
+      // New recipes cost money and this queue is not saved, so only generate while its screen is open.
+      if (activeTab === 'refine' && refineSuggestions.filter(m => !m.isVariation).length < 8 && !window.isGeneratingBg) {
         if (window.bgGenerationCount && window.bgGenerationCount >= 3) return;
         window.bgGenerationCount = (window.bgGenerationCount || 0) + 1;
         window.isGeneratingBg = true;
@@ -891,7 +872,8 @@ function MainApp() {
         fetchAndGenerate();
       }
     }
-  }, [refineSuggestions.length, hasLoadedSuggestions, isHouseholdLoaded, selectedGroupId, likedTags, dislikedTags, household, groups, inventory, favorites, globalRecipes, seenRefineMealIds, dislikedMealIds]);
+    // suggestions.length: if the home queue was generating when the screen opened, try again once it is done.
+  }, [activeTab, suggestions.length, refineSuggestions.length, hasLoadedSuggestions, isHouseholdLoaded, selectedGroupId, likedTags, dislikedTags, household, groups, inventory, favorites, globalRecipes, seenRefineMealIds, dislikedMealIds]);
 
   /**
    * Replaces a meal suggestion with a new one in the UI.
