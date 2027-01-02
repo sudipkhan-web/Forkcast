@@ -3,11 +3,10 @@ import type { AuthedRequest } from './authMiddleware';
 
 /**
  * Simple in-memory, per-user request limiter for /api (sliding one-minute window).
- * It protects the Gemini bill from one account hammering the AI routes while the
- * monthly free-tier cap is switched off (pilot mode). Per server instance only.
+ * It protects the Gemini bill from one account hammering the AI routes. Per server instance only.
  */
-/** Pilot mode: limiter is wired in but switched off. Set to true to enforce API_REQUESTS_PER_MINUTE. */
-export const RATE_LIMIT_ENFORCED = false;
+/** Enforces API_REQUESTS_PER_MINUTE. Normal use stays far below it. */
+export const RATE_LIMIT_ENFORCED = true;
 
 const WINDOW_MS = 60_000;
 export const API_REQUESTS_PER_MINUTE = 60;
@@ -38,5 +37,5 @@ setInterval(() => {
 export function apiRateLimit(req: AuthedRequest, res: Response, next: NextFunction) {
   if (!RATE_LIMIT_ENFORCED || !req.uid || allowApiCall(req.uid)) return next();
   res.set('Retry-After', '60');
-  return res.status(429).json({ error: 'Too many requests. Please wait a minute and try again.' });
+  return res.status(429).json({ error: 'That was a lot at once. Please wait a minute and try again.', code: 'too_many_requests' });
 }

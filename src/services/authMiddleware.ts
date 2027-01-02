@@ -38,3 +38,9 @@ export async function requireFirebaseUser(req: AuthedRequest, res: Response, nex
     return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
   }
 }
+
+/** The app's owner: the verified sign-in email in the DIGEST_ADMIN_EMAIL secret (never in this public repo). */
+export function isOwner(req: Pick<AuthedRequest, 'email' | 'emailVerified'>): boolean {
+  const owner = (process.env.DIGEST_ADMIN_EMAIL || '').trim().toLowerCase();
+  return !!owner && req.emailVerified === true && req.email?.toLowerCase() === owner;
+}

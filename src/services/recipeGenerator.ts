@@ -3,7 +3,7 @@ import { normalizeMeal } from '../utils/normalizeMeal';
 import { DietConstraints, filterSafeMeals, getUncheckableLimits } from '../utils/dietSafety';
 import { db, auth } from '../firebase';
 import { doc, setDoc } from 'firebase/firestore';
-import { apiFetch } from '../utils/apiFetch';
+import { apiFetch, UsageLimitError } from '../utils/apiFetch';
 
 export const generateSmartStaples = async (
   inventoryItems: string[],
@@ -138,6 +138,7 @@ export const generateRecipes = async (
 
     return recipes;
   } catch (error) {
+    if (error instanceof UsageLimitError) throw error; // tell the user, instead of passing off a stock recipe as new
     // Suppressed recipe generation error (quota/network) as fallback is handled.
     // Fallback if API fails or quota is exceeded
     return filterSafeMeals([

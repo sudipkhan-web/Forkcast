@@ -53,7 +53,7 @@ async function startServer() {
 
   // Every /api route requires a signed-in Firebase user (see authMiddleware.ts)
   app.use("/api", requireFirebaseUser);
-  // Per-user request limit (protects the Gemini bill while the monthly cap is off)
+  // Per-user request limit (protects the Gemini bill)
   app.use("/api", apiRateLimit);
   // Free-tier AI cap: free users over this month's allowance get 402 (see aiCostConfig.ts)
   app.use("/api", enforceFreeTierCap);

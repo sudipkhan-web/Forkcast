@@ -27,8 +27,8 @@ import { HomeView } from './views/HomeView';
 import { AuthView } from './views/AuthView';
 import { OnboardingView } from './views/OnboardingView';
 import { TermsGateView } from './views/TermsGateView';
-import { FreeLimitView } from './views/FreeLimitView';
-import { useFreeTierStatus } from './hooks/useFreeTierStatus';
+import { AiPausedBanner } from './components/AiPausedBanner';
+import { useAiPause } from './hooks/useAiPause';
 import { consentFields } from './components/ConsentCheckboxes';
 import { FavoritesView } from './views/FavoritesView';
 import { ProgressView } from './views/ProgressView';
@@ -97,7 +97,7 @@ function MainApp() {
     updateCustomIngredientRule,
     queuedSuggestions
   } = useAppContext();
-  const freeTier = useFreeTierStatus(userId);
+  const aiPause = useAiPause(userId);
 
   // Everything the app shows is checked against the diets of the people it is for (see utils/dietSafety).
   const activeMemberIds = useMemo(() => resolveMemberIds(selectedGroupId, groups, household), [selectedGroupId, groups, household]);
@@ -1388,11 +1388,9 @@ function MainApp() {
             }
           }}
         />
-      ) : freeTier.locked && userId ? (
-        // Free AI allowance used up for this month (server returns 402) — lock until it resets.
-        <FreeLimitView userId={userId} resetsOn={freeTier.resetsOn} alreadyOnWaitlist={!!profile.waitlistJoinedAt} />
       ) : (
         <>
+          <AiPausedBanner pause={aiPause} />
           {/* Main Content Area */}
           <div className="flex-1 relative overflow-hidden">
         {/* Home Tab */}

@@ -3,7 +3,7 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import { FieldValue } from 'firebase-admin/firestore';
 import { BRAND } from '../../brand';
 import { normalizeMeal } from '../../utils/normalizeMeal';
-import type { AuthedRequest } from '../authMiddleware';
+import { isOwner, type AuthedRequest } from '../authMiddleware';
 import { firestore } from '../aiUsage';
 import { sendUserEmail } from '../feedbackServer';
 import { DIGEST_CONSENT_TEXT, DIGEST_CONSENT_VERSION, DIGEST_OPEN_TO_USERS, MAX_QUIET_WEEKS } from './digestConfig';
@@ -46,8 +46,7 @@ const address = () => (process.env.DIGEST_POSTAL_ADDRESS || '').trim();
 const addressOrNote = () => address() || '[postal address not set yet]';
 
 export function isDigestAdmin(req: Pick<AuthedRequest, 'email' | 'emailVerified'>): boolean {
-  const admin = (process.env.DIGEST_ADMIN_EMAIL || '').trim().toLowerCase();
-  return !!admin && req.emailVerified === true && req.email?.toLowerCase() === admin;
+  return isOwner(req);
 }
 const isAvailable = (req: AuthedRequest) => isDigestAdmin(req) || (DIGEST_OPEN_TO_USERS && !!address());
 

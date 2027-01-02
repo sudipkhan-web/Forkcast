@@ -71,7 +71,7 @@ export type UserProfile = {
   ageConfirmedAt?: string;
   /** When the user consented to use of training/eating data (GDPR Art. 9). */
   healthConsentAt?: string;
-  /** When the user joined the subscription waitlist (from the free-limit screen). */
+  /** When the user joined the subscription waitlist (from the former free-limit screen). */
   waitlistJoinedAt?: string;
   notifications?: {
     enabled: boolean;
