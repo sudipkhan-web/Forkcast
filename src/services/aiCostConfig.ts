@@ -37,8 +37,14 @@ export const USD_TO_EUR = 0.92;
  */
 export const VOICE_SESSION_ESTIMATE_EUR = 0.03;
 
-/** One generated recipe image, charged as a flat estimate (about 1,300 image tokens). */
-export const IMAGE_GENERATION_ESTIMATE_EUR = 0.07;
+/**
+ * Model that makes the recipe pictures: US$0.034 each (checked 2027-01-02). To go back to the previous,
+ * better but twice as expensive model, use 'gemini-3.1-flash-image' and set the estimate below to 0.07.
+ */
+export const RECIPE_IMAGE_MODEL = 'gemini-3.1-flash-lite-image';
+
+/** One generated recipe image, charged as a flat estimate (about 1,120 image tokens plus the prompt). */
+export const IMAGE_GENERATION_ESTIMATE_EUR = 0.035;
 
 type Price = { inputPerMillionUsd: number; outputPerMillionUsd: number };
 
@@ -55,6 +61,9 @@ const PRICES: Record<string, { from: string; price: Price }[]> = {
   ],
   'gemini-3.5-flash-lite': [
     { from: '2000-01-01', price: { inputPerMillionUsd: 0.3, outputPerMillionUsd: 2.5 } },
+  ],
+  'gemini-3.1-flash-lite-image': [
+    { from: '2000-01-01', price: { inputPerMillionUsd: 0.25, outputPerMillionUsd: 30 } },
   ],
   'gemini-3.1-flash-image': [
     { from: '2000-01-01', price: { inputPerMillionUsd: 0.5, outputPerMillionUsd: 60 } },

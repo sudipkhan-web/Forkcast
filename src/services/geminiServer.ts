@@ -2,7 +2,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { ALL_MEALS, Meal } from "../data/recipes";
 import { filterSafeMeals, getUncheckableLimits, isMealSafe } from "../utils/dietSafety";
 import { recordGeminiUsage, addRequestCostEur } from "./aiUsage";
-import { IMAGE_GENERATION_ESTIMATE_EUR } from "./aiCostConfig";
+import { IMAGE_GENERATION_ESTIMATE_EUR, RECIPE_IMAGE_MODEL } from "./aiCostConfig";
 import { notifyIfGeminiBillingError } from "./geminiAlert";
 
 let aiClient: GoogleGenAI | null = null;
@@ -426,7 +426,7 @@ export async function serverGenerateRecipeImage(recipeName: string, cuisine: str
     const prompt = `Professional food photography of ${recipeName}. ${cuisine ? cuisine + ' cuisine. ' : ''}${details}. High quality, studio lighting, appetizing, centered composition.`;
 
     const interaction = await ai.interactions.create({
-      model: 'gemini-3.1-flash-image',
+      model: RECIPE_IMAGE_MODEL,
       input: prompt,
       response_modalities: ['image'],
       generation_config: {
