@@ -3,39 +3,42 @@
  *
  * How it works: every Gemini call reports how many tokens it used. The server
  * converts that to euros with the price table below and keeps a running total
- * per user per calendar month (UTC). When a free user's total reaches the cap,
- * the app locks until the 1st of next month and offers the subscription waitlist.
- * Pilot testers (Firestore collection `pilotTesters`, document ID = their email
- * in lowercase) are exempt.
+ * per user per calendar month (UTC). When a user's total reaches the cap,
+ * AI pauses for them until the 1st of next month; the rest of the app keeps working.
+ * Exempt from the monthly cap: the owner (see isOwner in authMiddleware.ts) and anyone in the
+ * Firestore collection `pilotTesters` (document ID = their email in lowercase).
  */
 
 /**
- * Master switch for the cap. While false (pilot phase, until charging goes live),
- * every user is treated as a pilot tester: usage is still metered and recorded in
- * Firestore aiUsage/{uid}, but nobody is locked out. Set to true when the
- * subscription/payment flow is activated.
+ * Master switch for the cap. On since January 2027, for the first outside testers.
+ * While false, usage is still metered in Firestore aiUsage/{uid}, but nobody is stopped.
  */
-export const CAP_ENFORCED = false;
+export const CAP_ENFORCED = true;
 
 /**
  * Server-wide daily ceiling on AI spend, across all users (guards the prepaid credits
- * against many throwaway accounts). Pilot phase: wired in but switched off. Set
- * DAILY_CEILING_ENFORCED to true when real users arrive; the day resets at 00:00 UTC.
+ * against many throwaway accounts). High enough for several new testers on the same day. The day resets at 00:00 UTC. The owner is never blocked by it
+ * and does not use it up. Google's own monthly spend cap stays the hard stop.
  */
-export const DAILY_CEILING_ENFORCED = false;
-export const DAILY_CEILING_EUR = 2;
+export const DAILY_CEILING_ENFORCED = true;
+export const DAILY_CEILING_EUR = 8;
 
-/** Monthly AI allowance per free user, in euros (applies only when CAP_ENFORCED is true). */
-export const FREE_TIER_MONTHLY_CAP_EUR = 0.5;
+/**
+ * Monthly AI allowance per user, in euros (applies only when CAP_ENFORCED is true). Generous on purpose: a normal
+ * tester should not reach it. About a first visit, ten taps on "Generate More Recipes", ten voice chats and
+ * twenty food photo scans. One person can use at most about a quarter of a US$20 month.
+ */
+export const FREE_TIER_MONTHLY_CAP_EUR = 5;
 
 /** Approximate USD→EUR rate used to convert Google's USD prices. Update occasionally. */
 export const USD_TO_EUR = 0.92;
 
 /**
  * Voice sessions (Gemini Live) stream straight from the browser, so the server
- * can't see their token counts. Each voice session is charged this flat estimate.
+ * can't see their token counts. Each voice session is charged this flat estimate
+ * (a few minutes of talking; ten minutes can cost US$0.15 to 0.80).
  */
-export const VOICE_SESSION_ESTIMATE_EUR = 0.03;
+export const VOICE_SESSION_ESTIMATE_EUR = 0.1;
 
 /**
  * Model that makes the recipe pictures: US$0.034 each (checked 2027-01-02). To go back to the previous,

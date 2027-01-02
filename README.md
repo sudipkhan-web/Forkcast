@@ -27,7 +27,7 @@ The browser never holds the Gemini key. Text and image calls go through authenti
 
 ## Design decisions worth reading
 
-- **Cost and abuse controls, built and switchable.** Per-user monthly AI cost cap, per-user API rate limit and a global daily spend ceiling are all implemented (`src/services/aiCostConfig.ts`, `aiUsage.ts`, `rateLimit.ts`). During the pilot they are switched off with one flag each (`CAP_ENFORCED`, `RATE_LIMIT_ENFORCED`, `DAILY_CEILING_ENFORCED`) while usage is metered. Switching on is a config change, not a rewrite.
+- **Cost and abuse controls.** Per-user monthly AI allowance (EUR 5), a daily ceiling for all users together (EUR 8) and a per-user request limit (60 a minute), switched on for the first outside testers (`src/services/aiCostConfig.ts`, `aiUsage.ts`, `rateLimit.ts`). The owner, set by the `DIGEST_ADMIN_EMAIL` secret, is exempt from the first two. If Firestore cannot be reached, the server falls back to its own running totals and emails an alert. Google's monthly spend cap is the hard stop. When a limit is reached, only the AI pauses; saved recipes, pantry and plans keep working.
 - **Voice sessions are bounded.** The client disconnects after three quiet minutes or ten minutes in total, and the server-issued token expires in twelve.
 - **Timeouts everywhere.** 60 s on Gemini calls, 120 s on app API calls, so a stalled upstream never hangs the app.
 - **Failures are loud.** Client crashes, server errors and Gemini refusals (credits, spend cap) raise rate-limited email alerts to the maintainer.

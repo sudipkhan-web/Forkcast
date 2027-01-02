@@ -6,7 +6,7 @@ import { BRAND } from '../../brand';
  * Nothing is sent on a timer. The admin sends each week's batch from Profile > Weekly email.
  *
  * Settings (AI Studio > Secrets), never in this public repo:
- *   DIGEST_ADMIN_EMAIL     sign-in email of the person who may test and send (must be verified)
+ *   DIGEST_ADMIN_EMAIL     sign-in email of the person who may test and send, also exempt from AI limits (must be verified)
  *   DIGEST_POSTAL_ADDRESS  Lytform LLC's full postal address. Austrian media law requires it in every
  *                          issue, so batches are refused until it is set.
  *   App_Password           already set: the Gmail account that sends

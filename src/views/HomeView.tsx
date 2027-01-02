@@ -5,6 +5,7 @@ import { Group, PersonProfile, InventoryItem, UserProfile } from '../types';
 import { Meal, ALL_MEALS } from '../data/recipes';
 import { MealCard } from '../components/MealCard';
 import { generateRecipes } from '../services/recipeGenerator';
+import { UsageLimitError } from '../utils/apiFetch';
 import { getSmartSubstitutions } from '../services/recommendationEngine';
 import { DietConstraints, getUncheckableLimits, hasDietLimits } from '../utils/dietSafety';
 import { getPrimaryPerson } from '../utils/mealUtils';
@@ -229,7 +230,14 @@ export function HomeView({
 
     const currentDayType = overrideTrainingDayType !== undefined ? overrideTrainingDayType : trainingDayType;
 
-    const newMeals = await generateRecipes(12, liked, disliked, dietary, dislikedIngredients, favoriteCuisines, goals, seenNames, favorites, inventoryNames, healthConditions, mealTypeFilter === 'All' ? undefined : mealTypeFilter, currentDayType || undefined, primaryPerson?.weightKg, effectiveCarbs, effectiveProtein, effectiveFat);
+    let newMeals: Meal[];
+    try {
+      newMeals = await generateRecipes(12, liked, disliked, dietary, dislikedIngredients, favoriteCuisines, goals, seenNames, favorites, inventoryNames, healthConditions, mealTypeFilter === 'All' ? undefined : mealTypeFilter, currentDayType || undefined, primaryPerson?.weightKg, effectiveCarbs, effectiveProtein, effectiveFat);
+    } catch (err) {
+      if (!(err instanceof UsageLimitError)) throw err;
+      if (!err.bannerShown) showToast(err.message, 'error');
+      return;
+    }
     
     if (newMeals.length > 0) {
       const mapped = newMeals.map(m => ({
