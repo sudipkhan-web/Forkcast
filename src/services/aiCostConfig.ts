@@ -43,6 +43,19 @@ export const VOICE_SESSION_ESTIMATE_EUR = 0.03;
  */
 export const RECIPE_IMAGE_MODEL = 'gemini-3.1-flash-lite-image';
 
+/**
+ * Small, low-stakes lookups (sorting groceries, meal types, staples, cuisine and dish names): a fifth of the
+ * input price and a third of the output price of SAFETY_MODEL, and it barely spends any thinking tokens.
+ */
+export const LIGHT_MODEL = 'gemini-3.5-flash-lite';
+
+/**
+ * Anything that touches what a person must not eat, or their nutrition figures: recipes, photo scans,
+ * nutrition estimates, and suggestions for diets, excluded foods and health conditions. Do not move these
+ * to LIGHT_MODEL to save money without checking the results against real diets first.
+ */
+export const SAFETY_MODEL = 'gemini-3.6-flash';
+
 /** One generated recipe image, charged as a flat estimate (about 1,120 image tokens plus the prompt). */
 export const IMAGE_GENERATION_ESTIMATE_EUR = 0.035;
 
