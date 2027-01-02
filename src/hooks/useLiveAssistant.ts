@@ -63,13 +63,14 @@ export function useLiveAssistant(tools: LiveTool[], systemInstruction: string) {
       const processor = inCtx.createScriptProcessor(4096, 1, 1);
       processorRef.current = processor;
       
-      // gemini-3.8-live makes tool calls non-blocking by default. Our tools read and change user data
+      // gemini-live-1 makes tool calls non-blocking by default. Our tools read and change user data
       // (profile, pantry, shopping list) that the reply depends on, so keep the old wait-for-result behaviour.
       const toolDeclarations = toolsRef.current.map(t => ({ behavior: Behavior.BLOCKING, ...t.declaration }));
       
       const sessionPromise = ai.live.connect({
-        // gemini-3.1-flash-live-preview was shut down on 17 Nov 2026; this is Google's listed replacement.
-        model: "gemini-3.8-live",
+        // Same prices as gemini-3.8-live, but earlier audio, which is billed again on every turn, can be
+        // served from cache at 95% off. Leave thinking_level unset: BLOCKING tools need the default mode.
+        model: "gemini-live-1",
         config: {
           responseModalities: [Modality.AUDIO],
           speechConfig: {

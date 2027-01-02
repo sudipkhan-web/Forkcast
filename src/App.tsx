@@ -106,7 +106,7 @@ function MainApp() {
   const safeFavorites = useMemo(() => isHouseholdLoaded ? filterSafeMeals(favorites, constraints) : [], [favorites, constraints, isHouseholdLoaded]);
 
   const [showSplash, setShowSplash] = useState(true);
-  const [activeTab, setActiveTab] = useState<'home' | 'inventory' | 'shopping' | 'learning' | 'profile' | 'plan' | 'favorites' | 'progress' | 'refine'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'inventory' | 'shopping' | 'profile' | 'plan' | 'favorites' | 'progress' | 'refine'>('home');
   const [showIosInstallBanner, setShowIosInstallBanner] = useState(false);
 
   useEffect(() => {
